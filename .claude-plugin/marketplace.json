@@ -1,0 +1,11 @@
+{
+  "name": "etcworld",
+  "owner": {"name": "etcworld"},
+  "plugins": [
+    {
+      "name": "tulpar",
+      "source": "./",
+      "description": "Agent crew workflow for Claude Code: plan, investigate, implement, verify and review — many sefers in parallel."
+    }
+  ]
+}

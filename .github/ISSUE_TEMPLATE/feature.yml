@@ -1,0 +1,50 @@
+name: Feature request
+description: Something tulpar should do that it does not do yet.
+title: "[feature] "
+labels: ["enhancement", "feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The same sections are produced by `/tulpar:feedback` inside Claude Code, which fills in
+        Environment for you. Do not paste personal notes, file contents or secrets.
+  - type: input
+    attributes:
+      label: Summary
+      description: One sentence.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The need / problem
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What I'd like
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Alternatives I considered
+      description: Optional.
+  - type: dropdown
+    attributes:
+      label: Priority for me
+      options:
+        - high
+        - medium
+        - low
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: Plugin version, Claude Code version, OS and architecture, shell (one per line).
+      placeholder: |
+        - Plugin version:
+        - Claude Code version:
+        - OS and architecture:
+        - Shell:
+    validations:
+      required: true

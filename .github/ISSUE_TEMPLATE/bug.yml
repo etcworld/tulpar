@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in tulpar did not work as it should.
+title: "[bug] "
+labels: ["bug", "feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The same sections are produced by `/tulpar:feedback` inside Claude Code, which fills in
+        Environment for you. Do not paste personal notes, file contents or secrets.
+  - type: input
+    attributes:
+      label: Summary
+      description: One sentence.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What I expected
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Write "not sure" if you do not know.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: How often
+      options:
+        - always
+        - sometimes
+        - once
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Impact
+      options:
+        - blocks my work
+        - annoying
+        - cosmetic
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: Plugin version, Claude Code version, OS and architecture, shell (one per line).
+      placeholder: |
+        - Plugin version:
+        - Claude Code version:
+        - OS and architecture:
+        - Shell:
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Context
+      description: Optional. Only what you choose to share; mask your home directory as ~.

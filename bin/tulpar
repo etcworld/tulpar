@@ -1,0 +1,55 @@
+#!/bin/sh
+# tulpar launcher. hooks/hooks.json always invokes this script by its
+# ${CLAUDE_PLUGIN_ROOT}/bin/tulpar path, never by bare name, so this is the one place that
+# decides which actual `tulpar` binary runs:
+#   1. $TULPAR_BIN, if set, a regular file, and executable (a directory passing `-x` would
+#      otherwise reach `exec` and die with a surprising 126, contradicting the exit-1 contract
+#      below).
+#   2. the prebuilt binary this plugin ships at libexec/<os>-<arch>/tulpar, resolved relative
+#      to this script's own real location (symlinks resolved) — never via CLAUDE_PLUGIN_ROOT,
+#      which the Bash tool does not set.
+#   3. otherwise: unsupported platform or missing binary. Invoked as a hook subcommand
+#      (first arg "hook") → exit 0 silently, so a session with no binary for its platform is
+#      never affected. Any other invocation → one clear stderr line naming the platform, exit 1.
+# Exit 1, never 2 or any other non-zero-but-surprising code: a missing binary must be a plain,
+# non-blocking hook error, never something that can trap a subagent or deny a tool call.
+
+if [ -n "$TULPAR_BIN" ] && [ -f "$TULPAR_BIN" ] && [ -x "$TULPAR_BIN" ]; then
+    exec "$TULPAR_BIN" "$@"
+fi
+
+# Resolve this script's own real directory, following symlinks (POSIX sh, no readlink -f).
+source="$0"
+while [ -h "$source" ]; do
+    dir=$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd)
+    source=$(readlink "$source")
+    case "$source" in
+        /*) ;;
+        *) source="$dir/$source" ;;
+    esac
+done
+script_dir=$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd)
+
+case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) os="" ;;
+esac
+case "$(uname -m)" in
+    arm64|aarch64) arch=arm64 ;;
+    x86_64|amd64) arch=x64 ;;
+    *) arch="" ;;
+esac
+platform="${os}-${arch}"
+target="$script_dir/../libexec/$platform/tulpar"
+
+if [ -n "$os" ] && [ -n "$arch" ] && [ -f "$target" ] && [ -x "$target" ]; then
+    exec "$target" "$@"
+fi
+
+if [ "$1" = "hook" ]; then
+    exit 0
+fi
+
+echo "tulpar: this platform ($(uname -s)-$(uname -m)) is not supported yet" >&2
+exit 1
