@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Band } from '../types'
+import type { Band, Pending } from '../types'
 
 // The facts of this session's held sefer, as `bin/tulpar statusline --json` prints them
 // (nothing when the session holds none). Refreshed off the render path; the render reads it.
@@ -14,10 +14,12 @@ const isCount = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0
 
 // Anything off-shape reads as "no band": the row is only ever drawn from a value this accepts.
-const parse = (text: string): Band | null => {
+const parse = (text: string): Band | Pending | null => {
   const v: unknown = JSON.parse(text)
   if (typeof v !== 'object' || v === null) return null
   const o = v as Record<string, unknown>
+  const keys = Object.keys(o)
+  if (keys.length === 1 && keys[0] === 'upgrade_pending') return o.upgrade_pending === true ? { upgrade_pending: true } : null
   if (typeof o.sefer !== 'string' || typeof o.title !== 'string' || typeof o.status !== 'string') return null
   if (!isCount(o.owner) || !isCount(o.orch) || !isCount(o.running) || !isCount(o.claims)) return null
   return {
@@ -155,13 +157,26 @@ const fit = (b: Band, width: number | null): Plan => {
   return plan
 }
 
+const HINT = 'store upgrade pending — run any /tulpar: command'
+const HINT_SHORT = 'store upgrade pending'
+
+// The one dim line shown while the store waits for its upgrade: the longest wording that fits
+// next to the badge (null: only the badge).
+const hintFor = (width: number | null): string | null => {
+  if (width === null) return HINT
+  const room = width - 1 - (8 + 1) - 1 // margin, badge, gap, end pad
+  if (cells(HINT) <= room) return HINT
+  if (cells(HINT_SHORT) <= room) return HINT_SHORT
+  return truncate(HINT_SHORT, room)
+}
+
 let busy = false
 let timerOn = false
 
 async function refresh($: EngineInterface): Promise<void> {
   if (busy) return
   busy = true
-  let fresh: Band | null = null
+  let fresh: Band | Pending | null = null
   try {
     const sessionId = await $.session.id()
     const env = await $.process.hookEnv()
@@ -219,7 +234,23 @@ export const register: Register = on => {
       const { Box, Text } = $.ui.resolve(e)
       const sep = <Text dimColor> · </Text>
       const cols = e.props.bodyColumns
-      const p = fit(b, typeof cols === 'number' && Number.isFinite(cols) && cols > 0 ? cols : null)
+      const width = typeof cols === 'number' && Number.isFinite(cols) && cols > 0 ? cols : null
+
+      if ('upgrade_pending' in b) {
+        const hint = hintFor(width)
+        return (
+          <Box backgroundColor="#1e2a36">
+            <Text bold color="black" backgroundColor="cyan">
+              {' tulpar '}
+            </Text>
+            <Text> </Text>
+            {hint !== null ? <Text dimColor>{hint}</Text> : null}
+            <Text> </Text>
+          </Box>
+        )
+      }
+
+      const p = fit(b, width)
 
       return (
         <Box backgroundColor="#1e2a36">

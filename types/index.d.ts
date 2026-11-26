@@ -11,8 +11,10 @@ export type Band = {
   attention: boolean
 }
 
+export type Pending = { upgrade_pending: true }
+
 declare module 'claude-code' {
   interface PluginState {
-    tulpar: { band: Band | null }
+    tulpar: { band: Band | Pending | null }
   }
 }
