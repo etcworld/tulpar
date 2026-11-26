@@ -130,7 +130,7 @@ const fit = (b: Band, width: number | null): Plan => {
     orch: b.orch > 0,
     claims: b.claims > 0,
     running: b.running > 0 ? `${b.running} running${detail}` : null,
-    reason: b.attention && b.reasons.includes('waiting_owner_no_decision') ? REASON : null,
+    reason: b.attention && (b.reasons ?? []).includes('waiting_owner_no_decision') ? REASON : null,
   }
   if (width === null) return plan
 

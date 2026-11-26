@@ -26,7 +26,6 @@ const FACTS = {
   oldest_age_min: 4,
   claims: 1,
   attention: true,
-  reasons: ['owner_decision'],
 }
 
 test('a held sefer draws one row with its facts', async ($, on) => {
@@ -284,4 +283,14 @@ test('the reason never pushes the row past the width, widths 20..140', async ($,
     for (const need of [' tulpar ', 'S-3', ' ! ', '2 owner']) expect([w, texts.includes(need)]).toEqual([w, true])
     if (core <= w) expect([w, graphemeWidth(row) <= w, scalarWidth(row) <= w]).toEqual([w, true, true])
   }
+})
+
+test('a band value without reasons draws the normal row', async ($, on) => {
+  on('state.get', () => ({ value: { value: FACTS, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND })
+  expect(await ui.find({ type: 'Text', text: /S-3/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /2 owner/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /sefer resume/ })).toBeUndefined()
+  await ui.unmount()
 })

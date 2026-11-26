@@ -77,10 +77,10 @@ escalation rule.
 While your session holds a sefer, a one-row band appears above the prompt: the sefer's id and
 title, its status, how many decisions wait on you (`owner`) or on the orchestrator (`orch`), how
 many agents are running (with the oldest one's role and age), and how many unverified claims are
-open. A red `!` marks something that needs attention, such as a rejected report; when a sefer is waiting on you with no decision left to answer, it says
-so and names the command that clears it. It refreshes by
-itself and disappears when the session holds no sefer. It appears automatically; there is
-nothing to configure.
+open. A red `!` marks something that needs attention, such as a rejected report; when a sefer is
+waiting on you with no decision left to answer, it says so and names the command that clears it.
+It refreshes by itself and disappears when the session holds no sefer. It appears automatically;
+there is nothing to configure.
 
 ## Learned checks
 
