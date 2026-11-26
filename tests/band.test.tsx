@@ -193,3 +193,46 @@ for (const attention of [true, false]) {
     }
   })
 }
+
+const PENDING = { upgrade_pending: true }
+
+test('an upgrade-pending store draws one dim hint line', async ($, on) => {
+  on('state.get', () => ({ value: { value: PENDING, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND })
+  expect(await ui.find({ type: 'Text', text: /tulpar/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /store upgrade pending — run any \/tulpar: command/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /owner|running/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the normal row is unchanged and carries no hint', async ($, on) => {
+  on('state.get', () => ({ value: { value: FACTS, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND })
+  expect(await ui.find({ type: 'Text', text: /2 owner/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /upgrade/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the hint shortens, then leaves only the badge, on narrow widths', async ($, on) => {
+  on('state.get', () => ({ value: { value: PENDING, version: 1 } }))
+
+  const mid = await $.ui.mount(at(40))
+  expect(await mid.find({ type: 'Text', text: /^store upgrade pending$/ })).toBeDefined()
+  expect(await mid.find({ type: 'Text', text: /run any/ })).toBeUndefined()
+  await mid.unmount()
+
+  const tiny = await $.ui.mount(at(12))
+  expect(await tiny.find({ type: 'Text', text: /tulpar/ })).toBeDefined()
+  expect(await tiny.find({ type: 'Text', text: /upgrade/ })).toBeUndefined()
+  await tiny.unmount()
+
+  for (let w = 10; w <= 80; w++) {
+    const ui = await $.ui.mount(at(w))
+    const box = await ui.find({ type: 'Box' })
+    await ui.unmount()
+    const row: string = box?.text ?? ''
+    if (w >= 11) expect([w, graphemeWidth(row) <= w]).toEqual([w, true])
+  }
+})
