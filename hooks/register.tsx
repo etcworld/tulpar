@@ -67,8 +67,9 @@ const cells = (t: string): number => {
   const cs = Array.from(t, ch => ch.codePointAt(0) as number)
   let n = 0
   for (let i = 0; i < cs.length; i++) {
-    const w = cellsOf(cs[i])
-    n += cs[i + 1] === 0xfe0f && !ZERO(cs[i]) ? Math.max(w, 2) : w
+    const c = cs[i] as number
+    const w = cellsOf(c)
+    n += cs[i + 1] === 0xfe0f && !ZERO(c) ? Math.max(w, 2) : w
   }
   return n
 }
