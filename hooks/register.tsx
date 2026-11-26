@@ -34,6 +34,127 @@ const parse = (text: string): Band | null => {
   }
 }
 
+// Terminal cells a text takes: East-Asian wide characters and emoji count 2, combining marks
+// and joiners 0.
+const WIDE: Array<[number, number]> = [
+  [0x1100, 0x115f], [0x231a, 0x231b], [0x23e9, 0x23ec], [0x23f0, 0x23f0], [0x23f3, 0x23f3],
+  [0x25fd, 0x25fe], [0x2614, 0x2615], [0x2648, 0x2653], [0x267f, 0x267f], [0x2693, 0x2693],
+  [0x26a1, 0x26a1], [0x26aa, 0x26ab], [0x26bd, 0x26be], [0x26c4, 0x26c5], [0x26ce, 0x26ce],
+  [0x26d4, 0x26d4], [0x26ea, 0x26ea], [0x26f2, 0x26f3], [0x26f5, 0x26f5], [0x26fa, 0x26fa],
+  [0x26fd, 0x26fd], [0x2705, 0x2705], [0x270a, 0x270b], [0x2728, 0x2728], [0x274c, 0x274c],
+  [0x274e, 0x274e], [0x2753, 0x2755], [0x2757, 0x2757], [0x2795, 0x2797], [0x27b0, 0x27b0],
+  [0x27bf, 0x27bf], [0x2b1b, 0x2b1c], [0x2b50, 0x2b50], [0x2b55, 0x2b55], [0x2e80, 0x303e],
+  [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0xa4cf], [0xa960, 0xa97f], [0xac00, 0xd7a3],
+  [0xf900, 0xfaff], [0xfe30, 0xfe6f], [0xff00, 0xff60], [0xffe0, 0xffe6], [0x1f004, 0x1f004],
+  [0x1f0cf, 0x1f0cf], [0x1f18e, 0x1f18e], [0x1f191, 0x1f19a], [0x1f200, 0x1f64f],
+  [0x1f680, 0x1f6ff], [0x1f7e0, 0x1f7eb], [0x1f90c, 0x1faff], [0x20000, 0x3fffd],
+]
+
+const ZERO = (c: number): boolean =>
+  (c >= 0x300 && c <= 0x36f) || (c >= 0x200b && c <= 0x200f) || (c >= 0xfe00 && c <= 0xfe0f) ||
+  (c >= 0x20d0 && c <= 0x20ff) || (c >= 0x1f3fb && c <= 0x1f3ff) || c < 0x20 || (c >= 0x7f && c < 0xa0)
+
+const cellsOf = (c: number): number => {
+  if (ZERO(c)) return 0
+  for (const [lo, hi] of WIDE) if (c >= lo && c <= hi) return 2
+  return 1
+}
+
+// Pessimistic on purpose, so a row never overflows on any terminal: every scalar counts on its
+// own (a ZWJ family is as wide as its parts, as older terminals draw it; a regional-indicator
+// pair is 2 for the pair), and a character followed by U+FE0F counts 2 (emoji presentation).
+const cells = (t: string): number => {
+  const cs = Array.from(t, ch => ch.codePointAt(0) as number)
+  let n = 0
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i] as number
+    const w = cellsOf(c)
+    n += cs[i + 1] === 0xfe0f && !ZERO(c) ? Math.max(w, 2) : w
+  }
+  return n
+}
+
+const pieces = (t: string): string[] => {
+  const S = (Intl as { Segmenter?: new (l?: string, o?: object) => { segment(s: string): Iterable<{ segment: string }> } })
+    .Segmenter
+  if (S) return Array.from(new S(undefined, { granularity: 'grapheme' }).segment(t), x => x.segment)
+  return Array.from(t)
+}
+
+// A piece is measured like any text, so the cut never counts less than the fit does.
+const pieceCells = (g: string): number => cells(g)
+
+// The first part of `t` that, with an ellipsis, takes at most `room` cells; null if none fits.
+const truncate = (t: string, room: number): string | null => {
+  if (room < 2) return null
+  let out = ''
+  let w = 0
+  for (const g of pieces(t)) {
+    const gw = pieceCells(g)
+    if (w + gw > room - 1) break
+    out += g
+    w += gw
+  }
+  return out === '' ? null : `${out}…`
+}
+
+type Plan = { title: string | null; status: boolean; orch: boolean; claims: boolean; running: string | null }
+
+// What of the row fits `width` cells (null: no width known, draw everything). Dropped in this
+// order: claims, orch, status, title (cut with an ellipsis first), the running detail, the
+// running count. The badge, the attention mark, the sefer id and the owner count stay.
+const fit = (b: Band, width: number | null): Plan => {
+  const title = b.title.replace(/\s+/g, ' ').trim()
+  const detail =
+    b.oldest_role !== null
+      ? ` (${b.oldest_role}${b.oldest_age_min !== null ? ` ${b.oldest_age_min}m` : ''}${b.running > 1 ? ` +${b.running - 1}` : ''})`
+      : ''
+  const plan: Plan = {
+    title: title === '' ? null : title,
+    status: true,
+    orch: b.orch > 0,
+    claims: b.claims > 0,
+    running: b.running > 0 ? `${b.running} running${detail}` : null,
+  }
+  if (width === null) return plan
+
+  const SEP = 3
+  const limit = width - 1 // one cell of margin: terminals disagree on some widths
+  const total = (): number => {
+    let n = 8 + 1 + (b.attention ? 3 + 1 : 0) + cells(b.sefer) + 1 // badge, gap, mark, id, end pad
+    if (plan.title !== null) n += 1 + cells(plan.title)
+    if (plan.status) n += SEP + cells(b.status)
+    if (b.owner > 0) n += SEP + cells(`${b.owner} owner`)
+    if (plan.orch) n += SEP + cells(`${b.orch} orch`)
+    if (plan.running !== null) n += SEP + cells(plan.running)
+    if (plan.claims) n += SEP + cells(`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`)
+    return n
+  }
+
+  if (total() <= limit) return plan
+  plan.claims = false
+  if (total() <= limit) return plan
+  plan.orch = false
+  if (total() <= limit) return plan
+  plan.status = false
+  if (total() <= limit) return plan
+  if (plan.title !== null) {
+    const full = plan.title
+    plan.title = null
+    const room = limit - total() - 1 // what is left for the title after its leading space
+    const cut = truncate(full, room)
+    if (cut !== null) {
+      plan.title = cut
+      return plan
+    }
+  }
+  if (total() <= limit) return plan
+  plan.running = b.running > 0 ? `${b.running} running` : null
+  if (total() <= limit) return plan
+  plan.running = null
+  return plan
+}
+
 let busy = false
 let timerOn = false
 
@@ -97,13 +218,8 @@ export const register: Register = on => {
 
       const { Box, Text } = $.ui.resolve(e)
       const sep = <Text dimColor> · </Text>
-      const running =
-        b.running > 0
-          ? `${b.running} running` +
-            (b.oldest_role !== null
-              ? ` (${b.oldest_role}${b.oldest_age_min !== null ? ` ${b.oldest_age_min}m` : ''}${b.running > 1 ? ` +${b.running - 1}` : ''})`
-              : '')
-          : null
+      const cols = e.props.bodyColumns
+      const p = fit(b, typeof cols === 'number' && Number.isFinite(cols) && cols > 0 ? cols : null)
 
       return (
         <Box backgroundColor="#1e2a36">
@@ -120,23 +236,27 @@ export const register: Register = on => {
           <Text bold color="cyan">
             {b.sefer}
           </Text>
-          <Text bold color="white">
-            {` ${b.title}`}
-          </Text>
-          {sep}
-          <Text color="green">{b.status}</Text>
+          {p.title !== null ? (
+            <Text bold color="white">
+              {` ${p.title}`}
+            </Text>
+          ) : null}
+          {p.status ? sep : null}
+          {p.status ? <Text color="green">{b.status}</Text> : null}
           {b.owner > 0 ? sep : null}
           {b.owner > 0 ? (
             <Text bold color="red">
               {`${b.owner} owner`}
             </Text>
           ) : null}
-          {b.orch > 0 ? sep : null}
-          {b.orch > 0 ? <Text color="yellow">{`${b.orch} orch`}</Text> : null}
-          {running !== null ? sep : null}
-          {running !== null ? <Text color="yellow">{running}</Text> : null}
-          {b.claims > 0 ? sep : null}
-          {b.claims > 0 ? <Text color="magenta">{`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`}</Text> : null}
+          {p.orch && b.orch > 0 ? sep : null}
+          {p.orch && b.orch > 0 ? <Text color="yellow">{`${b.orch} orch`}</Text> : null}
+          {p.running !== null ? sep : null}
+          {p.running !== null ? <Text color="yellow">{p.running}</Text> : null}
+          {p.claims && b.claims > 0 ? sep : null}
+          {p.claims && b.claims > 0 ? (
+            <Text color="magenta">{`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`}</Text>
+          ) : null}
           <Text> </Text>
         </Box>
       )
