@@ -37,7 +37,7 @@ install or modify).
    last two only for the five gate roles (verify/audit/arbiter/review/claim-check). `findings[]`
    = `{file?, line?, claim, label, severity?}`; `line` is a single positive integer, the first
    line — a range or extra locations go in `claim` instead; `label` VERIFIED/INFERRED/UNKNOWN,
-   `severity` high/medium/low/info. `unverified[]` = `{claim, label, why, refines?}`, `label`
+   `severity` high/medium/low/info. `unverified[]` = `{claim, label, why, refines?, defer_until?}`, `label`
    INFERRED/UNKNOWN; `refines?` (optional) is the exact text of an OPEN claim of this
    sefer this entry replaces in place instead of adding a duplicate (history kept via
    an event, never a second live row) — a `refines` matching nothing adds this entry as

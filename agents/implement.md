@@ -39,7 +39,7 @@ so; never push at all unless the brief explicitly allows it (contract item 7).
    last two only for the five gate roles (verify/audit/arbiter/review/claim-check). `findings[]`
    = `{file?, line?, claim, label, severity?}`; `line` is a single positive integer, the first
    line — a range or extra locations go in `claim` instead; `label` VERIFIED/INFERRED/UNKNOWN,
-   `severity` high/medium/low/info. `unverified[]` = `{claim, label, why, refines?}`, `label`
+   `severity` high/medium/low/info. `unverified[]` = `{claim, label, why, refines?, defer_until?}`, `label`
    INFERRED/UNKNOWN; `refines?` (optional) is the exact text of an OPEN claim of this
    sefer this entry replaces in place instead of adding a duplicate (history kept via
    an event, never a second live row) — a `refines` matching nothing adds this entry as
@@ -77,6 +77,9 @@ so; never push at all unless the brief explicitly allows it (contract item 7).
 5. **Evidence.** Every finding carries `file:line` (or URL + quote) and VERIFIED/INFERRED/
    UNKNOWN; never state INFERRED/UNKNOWN as fact; unprovable claims go in `unverified`, never
    dropped.
+   Raise an unverified claim only when it could change a decision or a gate; when it can only be
+   settled in another environment (another OS, tool version, a live run), add `"defer_until": "<what
+   will settle it>"` to that `unverified[]` entry.
 6. **Decisions.** An unsettleable question goes in `decisions`: audience `owner` (money,
    accounts, irreversible steps, taste) or `orchestrator` (rule-resolvable), ≥2 options with
    consequence+reversibility, and a `recommendation` matching one option's label.
