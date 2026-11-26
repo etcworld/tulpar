@@ -32,6 +32,14 @@ You'll only be asked for real decisions (approving a plan, money, publishing, ta
 sefer); everything else the orchestrator decides and tells you about. The record lives in your
 tulpar store (`~/tulpar`, or `$TULPAR_HOME`).
 
+## Jira
+
+`/tulpar:start --from-jira <KEY>` turns one Jira issue into a sefer. It needs a Jira tool
+connected to Claude Code (an Atlassian MCP server) and the environment variable
+`TULPAR_JIRA_SITE` set to your site; if it is unset you are asked once. The issue is only read,
+never changed, and its text is stored as untrusted notes. Re-running for the same key reuses
+the sefer.
+
 ## Feedback
 
 `/tulpar:feedback` turns a problem or a wish into a GitHub issue on `etcworld/tulpar` with a
