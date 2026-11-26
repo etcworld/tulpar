@@ -60,9 +60,16 @@ const cellsOf = (c: number): number => {
   return 1
 }
 
+// Pessimistic on purpose, so a row never overflows on any terminal: every scalar counts on its
+// own (a ZWJ family is as wide as its parts, as older terminals draw it; a regional-indicator
+// pair is 2 for the pair), and a character followed by U+FE0F counts 2 (emoji presentation).
 const cells = (t: string): number => {
+  const cs = Array.from(t, ch => ch.codePointAt(0) as number)
   let n = 0
-  for (const ch of t) n += cellsOf(ch.codePointAt(0) as number)
+  for (let i = 0; i < cs.length; i++) {
+    const w = cellsOf(cs[i])
+    n += cs[i + 1] === 0xfe0f && !ZERO(cs[i]) ? Math.max(w, 2) : w
+  }
   return n
 }
 
@@ -73,13 +80,8 @@ const pieces = (t: string): string[] => {
   return Array.from(t)
 }
 
-// A grapheme is as wide as its widest scalar, so a ZWJ family or a flag is not over-counted
-// into its parts; the whole-string `cells` above is the cautious measure for the fit.
-const pieceCells = (g: string): number => {
-  let w = 0
-  for (const ch of g) w = Math.max(w, cellsOf(ch.codePointAt(0) as number))
-  return g.includes('\ufe0f') ? Math.max(w, 2) : w
-}
+// A piece is measured like any text, so the cut never counts less than the fit does.
+const pieceCells = (g: string): number => cells(g)
 
 // The first part of `t` that, with an ellipsis, takes at most `room` cells; null if none fits.
 const truncate = (t: string, room: number): string | null => {
@@ -116,6 +118,7 @@ const fit = (b: Band, width: number | null): Plan => {
   if (width === null) return plan
 
   const SEP = 3
+  const limit = width - 1 // one cell of margin: terminals disagree on some widths
   const total = (): number => {
     let n = 8 + 1 + (b.attention ? 3 + 1 : 0) + cells(b.sefer) + 1 // badge, gap, mark, id, end pad
     if (plan.title !== null) n += 1 + cells(plan.title)
@@ -127,26 +130,26 @@ const fit = (b: Band, width: number | null): Plan => {
     return n
   }
 
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   plan.claims = false
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   plan.orch = false
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   plan.status = false
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   if (plan.title !== null) {
     const full = plan.title
     plan.title = null
-    const room = width - total() - 1 // what is left for the title after its leading space
+    const room = limit - total() - 1 // what is left for the title after its leading space
     const cut = truncate(full, room)
     if (cut !== null) {
       plan.title = cut
       return plan
     }
   }
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   plan.running = b.running > 0 ? `${b.running} running` : null
-  if (total() <= width) return plan
+  if (total() <= limit) return plan
   plan.running = null
   return plan
 }

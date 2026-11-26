@@ -82,7 +82,7 @@ test('a medium terminal drops claims and orch first', async ($, on) => {
 test('a narrow terminal cuts the title, then the running detail, never the core', async ($, on) => {
   on('state.get', () => ({ value: { value: FACTS, version: 1 } }))
 
-  const cut = await $.ui.mount(at(60))
+  const cut = await $.ui.mount(at(61))
   expect(await cut.find({ type: 'Text', text: /B…/ })).toBeDefined()
   expect(await cut.find({ type: 'Text', text: /Band demo/ })).toBeUndefined()
   expect(await cut.find({ type: 'Text', text: /active/ })).toBeUndefined()
@@ -110,12 +110,12 @@ test('wide characters and emoji count two cells when the title is cut', async ($
   on('state.get', () => ({ value: { value: { ...FACTS, title }, version: 1 } }))
 
   title = '日本語日本語'
-  const cjk = await $.ui.mount(at(66))
+  const cjk = await $.ui.mount(at(67))
   expect(await cjk.find({ type: 'Text', text: / 日本語…$/ })).toBeDefined()
   await cjk.unmount()
 
   title = '🚀🚀🚀🚀🚀🚀'
-  const emoji = await $.ui.mount(at(64))
+  const emoji = await $.ui.mount(at(65))
   expect(await emoji.find({ type: 'Text', text: / 🚀🚀…$/ })).toBeDefined()
   await emoji.unmount()
 
@@ -124,3 +124,72 @@ test('wide characters and emoji count two cells when the title is cut', async ($
   expect(await turkish.find({ type: 'Text', text: /İstanbul çalışması şğü/ })).toBeDefined()
   await turkish.unmount()
 })
+
+// Row width: the summed cell width of everything drawn never passes bodyColumns while the
+// must-keep segments fit. Measured independently of the plugin, and pessimistically per
+// scalar as well as per grapheme, since terminals differ on ZWJ sequences.
+const SEG = new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' })
+const wideScalar = (c: number) =>
+  (c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf && c !== 0x303f) || (c >= 0xac00 && c <= 0xd7a3) ||
+  (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe4f) || (c >= 0xff00 && c <= 0xff60) ||
+  (c >= 0xffe0 && c <= 0xffe6) || (c >= 0x20000 && c <= 0x3fffd)
+const gWidth = (g: string): number => {
+  if (/^[\p{M}\p{Cc}\p{Cf}]*$/u.test(g)) return 0
+  if (/\p{Emoji_Presentation}/u.test(g) || g.includes('️') || /\p{Regional_Indicator}/u.test(g)) return 2
+  for (const ch of g) if (wideScalar(ch.codePointAt(0)!)) return 2
+  return 1
+}
+const graphemeWidth = (s: string) => {
+  let n = 0
+  for (const { segment } of SEG.segment(s)) n += gWidth(segment)
+  return n
+}
+const scalarWidth = (s: string) => {
+  let n = 0
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!
+    if (/[\p{M}\p{Cc}\p{Cf}]/u.test(ch) || (c >= 0xfe00 && c <= 0xfe0f) || (c >= 0x1f3fb && c <= 0x1f3ff)) continue
+    if (/\p{Regional_Indicator}/u.test(ch)) { n += 1; continue } // a flag is 2 for the pair
+    n += /\p{Emoji_Presentation}/u.test(ch) || wideScalar(c) ? 2 : 1
+  }
+  return n
+}
+
+const TITLES = [
+  'Band demo',
+  'İstanbul çalışması şğüİıÖÇ ılık İĞDIR',
+  '🚀🚀🚀🚀🚀🚀 roket',
+  '日本語の長いタイトル中文標題한국어제목',
+  '👨‍👩‍👧‍👦 aile 👩🏽‍💻 kod 🏳️‍🌈',
+  '🇹🇷🇯🇵🇺🇸 bayraklar',
+  '❤️☀️✔️ kalp güneş',
+  'a\\x1B[31mred\\u202E escaped',
+  'x'.repeat(200),
+]
+
+for (const attention of [true, false]) {
+  test(`the drawn row never passes the width, widths 20..140, attention ${attention}`, async ($, on) => {
+    let facts: unknown = null
+    on('state.get', () => ({ value: { value: facts, version: 1 } }))
+    for (const title of TITLES) {
+      facts = { ...FACTS, sefer: 'S-12345', title, status: 'waiting_owner', attention }
+      const core = 8 + 1 + (attention ? 4 : 0) + 7 + 3 + '2 owner'.length + 1
+      for (let w = 140; w >= 20; w--) {
+        const ui = await $.ui.mount(at(w))
+        const box = await ui.find({ type: 'Box' })
+        const texts = (await ui.findAll({ type: 'Text' })).map((t: { text: string }) => t.text)
+        await ui.unmount()
+        const row: string = box?.text ?? ''
+        const tag = `w=${w} title=${JSON.stringify(title.slice(0, 20))}`
+        expect([tag, texts.includes(' tulpar ')]).toEqual([tag, true])
+        expect([tag, texts.includes('S-12345')]).toEqual([tag, true])
+        expect([tag, texts.includes('2 owner')]).toEqual([tag, true])
+        expect([tag, texts.includes(' ! ')]).toEqual([tag, attention])
+        if (core <= w) {
+          expect([tag, graphemeWidth(row) <= w]).toEqual([tag, true])
+          expect([tag, scalarWidth(row) <= w]).toEqual([tag, true])
+        }
+      }
+    }
+  })
+}
