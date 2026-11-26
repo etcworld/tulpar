@@ -113,8 +113,12 @@ a name mismatch, invalid JSON, a schema violation, or the run it names not exist
 is never silent: the state block's "missed reports" line lists the path and the reason until
 that exact path is either ingested (fix it and re-ingest at the same path) or you decide it's
 safe to drop. To drop one, write why to a file and run
-`tulpar report ack <sefer> <path> --reason-file <that file>` — it refuses a path with nothing
-open against it, and `summary.md`'s own "report files" section marks every file under that
+`tulpar report ack <sefer> <path> --reason-file <that file>` — or, using the id printed beside
+each entry (`ack: tulpar report ack <sefer> --id N --reason-file <f>` in the status block, `id` in
+its JSON, `(ack id N)` in `sefer show` and `summary.md`), `tulpar report ack <sefer> --id <id>
+--reason-file <that file>`. Give a path or an id, never both. It refuses a path or id with nothing
+open against it. Ids restart if the database file is replaced by an older or empty one, the same
+as claim and decision ids. And `summary.md`'s own "report files" section marks every file under that
 sefer's `reports/` directory ingested or not, so nothing there goes unaccounted for either.
 
 A subagent is always dispatched already knowing its own report path — tulpar never guesses it
