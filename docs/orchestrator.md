@@ -278,6 +278,14 @@ without touching the original: `tulpar claim amend <sefer> <id> --evidence-file 
 --reason-file <path>` — refused on a still-open claim (resolve it first) — shown indented under
 the claim everywhere claims are shown.
 
+A claim that cannot be settled where you are (it needs another OS, another tool version, a live
+run) should not crowd the open list. Park it with `tulpar claim defer <sefer> <id> --until <what
+will settle it> --text-file <path>` (the file holds why); it leaves the open count, shows
+separately as "deferred N", and is listed as `[deferred: <until>]` by `tulpar claim list` and
+under its own heading in `sefer show` and `summary.md`. It stays resolvable, and
+`tulpar claim undefer <sefer> <id>` reopens it. An agent's `unverified[]` entry can carry
+`"defer_until": "<text>"` to be raised already deferred.
+
 ## Owner decisions
 
 Most questions are yours to decide. Ask the user only when it is genuinely theirs: money,

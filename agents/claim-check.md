@@ -77,6 +77,9 @@ couldn't reach the claims at all.
 5. **Evidence.** Every finding carries `file:line` (or URL + quote) and VERIFIED/INFERRED/
    UNKNOWN; never state INFERRED/UNKNOWN as fact; unprovable claims go in `unverified`, never
    dropped.
+   Raise an unverified claim only when it could change a decision or a gate; when it can only be
+   settled in another environment (another OS, tool version, a live run), add `"defer_until": "<what
+   will settle it>"` to that `unverified[]` entry.
 6. **Decisions.** An unsettleable question goes in `decisions`: audience `owner` (money,
    accounts, irreversible steps, taste) or `orchestrator` (rule-resolvable), ≥2 options with
    consequence+reversibility, and a `recommendation` matching one option's label.
