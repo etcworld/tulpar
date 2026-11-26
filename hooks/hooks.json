@@ -67,7 +67,31 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/tulpar",
+            "args": ["hook", "handback"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/tulpar",
+            "args": ["hook", "handback"],
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "^(Write|Edit)$",
         "hooks": [
