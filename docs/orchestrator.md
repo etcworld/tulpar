@@ -131,8 +131,9 @@ or third of those (never by its own `report:` line, and never the manual `tulpar
 CLI) is ingested only if it actually wrote or edited that exact report path itself with the
 Write or Edit tool — a report dropped at that path by anything else (the orchestrator, a stale
 leftover file) is never ingested that way. When that proof is missing, nothing is
-applied and the status block's "missed reports" line shows that path with reason `unwritten`,
-exactly like a schema failure: fix it by having the agent itself write its report with Write or
+applied, the run is marked `bad_report` (so it no longer counts as running), and the status
+block's "missed reports" line shows that path with reason `unwritten` and a hint to run
+`tulpar report check` / `tulpar report ingest`, exactly like a schema failure: fix it by having the agent itself write its report with Write or
 Edit and end its turn naming it in its own `report: <path>` line, which stays trusted
 regardless. Always have every agent do both — write the report file with Write/Edit, then print
 `report: <path>` as (or in) its final message — so a report is never left waiting on a fallback
