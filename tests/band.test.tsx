@@ -236,3 +236,61 @@ test('the hint shortens, then leaves only the badge, on narrow widths', async ($
     if (w >= 11) expect([w, graphemeWidth(row) <= w]).toEqual([w, true])
   }
 })
+
+const WAITING = { ...FACTS, status: 'waiting_owner', owner: 0, reasons: ['waiting_owner_no_decision'] }
+
+test('a waiting_owner sefer with no owner decision says why next to the mark', async ($, on) => {
+  on('state.get', () => ({ value: { value: WAITING, version: 1 } }))
+
+  const wide = await $.ui.mount(at(140))
+  expect(await wide.find({ type: 'Text', text: /!/ })).toBeDefined()
+  expect(await wide.find({ type: 'Text', text: /^waiting_owner — owner: tulpar sefer resume$/ })).toBeDefined()
+  await wide.unmount()
+
+  // Narrower: the short wording takes over somewhere between, then nothing.
+  const seen = new Set<string>()
+  for (let w = 140; w >= 20; w--) {
+    const ui = await $.ui.mount(at(w))
+    const hit = await ui.find({ type: 'Text', text: /sefer resume/ })
+    await ui.unmount()
+    seen.add(hit ? (hit.text as string) : 'none')
+  }
+  expect([...seen].sort()).toEqual(['none', 'owner: sefer resume', 'waiting_owner — owner: tulpar sefer resume'].sort())
+})
+
+test('other attention reasons, or none, draw no reason text', async ($, on) => {
+  let facts: unknown = FACTS
+  on('state.get', () => ({ value: { value: facts, version: 1 } }))
+
+  for (const f of [FACTS, { ...FACTS, reasons: ['missed_report'] }, { ...WAITING, attention: false }, { ...WAITING, reasons: undefined }]) {
+    facts = f
+    const ui = await $.ui.mount({ ...BAND })
+    expect(await ui.find({ type: 'Text', text: /sefer resume/ })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('the reason never pushes the row past the width, widths 20..140', async ($, on) => {
+  on('state.get', () => ({ value: { value: { ...WAITING, owner: 2 }, version: 1 } }))
+  const core = 8 + 1 + 4 + 3 + 3 + '2 owner'.length + 1
+
+  for (let w = 140; w >= 20; w--) {
+    const ui = await $.ui.mount(at(w))
+    const box = await ui.find({ type: 'Box' })
+    const texts = (await ui.findAll({ type: 'Text' })).map((t: { text: string }) => t.text)
+    await ui.unmount()
+    const row: string = box?.text ?? ''
+    for (const need of [' tulpar ', 'S-3', ' ! ', '2 owner']) expect([w, texts.includes(need)]).toEqual([w, true])
+    if (core <= w) expect([w, graphemeWidth(row) <= w, scalarWidth(row) <= w]).toEqual([w, true, true])
+  }
+})
+
+test('a band value without reasons draws the normal row', async ($, on) => {
+  on('state.get', () => ({ value: { value: FACTS, version: 1 } }))
+
+  const ui = await $.ui.mount({ ...BAND })
+  expect(await ui.find({ type: 'Text', text: /S-3/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /2 owner/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /sefer resume/ })).toBeUndefined()
+  await ui.unmount()
+})

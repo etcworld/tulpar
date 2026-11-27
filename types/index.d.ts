@@ -9,6 +9,7 @@ export type Band = {
   oldest_age_min: number | null
   claims: number
   attention: boolean
+  reasons: string[]
 }
 
 export type Pending = { upgrade_pending: true }

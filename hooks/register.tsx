@@ -33,6 +33,7 @@ const parse = (text: string): Band | Pending | null => {
     oldest_age_min: isCount(o.oldest_age_min) ? o.oldest_age_min : null,
     claims: o.claims,
     attention: o.attention === true,
+    reasons: Array.isArray(o.reasons) ? o.reasons.filter((r): r is string => typeof r === 'string') : [],
   }
 }
 
@@ -100,11 +101,23 @@ const truncate = (t: string, room: number): string | null => {
   return out === '' ? null : `${out}…`
 }
 
-type Plan = { title: string | null; status: boolean; orch: boolean; claims: boolean; running: string | null }
+// Why the `!` is lit, when the cause is not visible in the row itself: a waiting_owner sefer
+// with no owner decision pending, which only the owner's own resume clears.
+const REASON = 'waiting_owner — owner: tulpar sefer resume'
+const REASON_SHORT = 'owner: sefer resume'
+
+type Plan = {
+  title: string | null
+  status: boolean
+  orch: boolean
+  claims: boolean
+  running: string | null
+  reason: string | null
+}
 
 // What of the row fits `width` cells (null: no width known, draw everything). Dropped in this
-// order: claims, orch, status, title (cut with an ellipsis first), the running detail, the
-// running count. The badge, the attention mark, the sefer id and the owner count stay.
+// order: claims, orch, the reason's long wording, status, title (cut with an ellipsis first), the
+// running detail, the running count, the reason. The badge, the attention mark, the sefer id and the owner count stay.
 const fit = (b: Band, width: number | null): Plan => {
   const title = b.title.replace(/\s+/g, ' ').trim()
   const detail =
@@ -117,6 +130,7 @@ const fit = (b: Band, width: number | null): Plan => {
     orch: b.orch > 0,
     claims: b.claims > 0,
     running: b.running > 0 ? `${b.running} running${detail}` : null,
+    reason: b.attention && (b.reasons ?? []).includes('waiting_owner_no_decision') ? REASON : null,
   }
   if (width === null) return plan
 
@@ -130,6 +144,7 @@ const fit = (b: Band, width: number | null): Plan => {
     if (plan.orch) n += SEP + cells(`${b.orch} orch`)
     if (plan.running !== null) n += SEP + cells(plan.running)
     if (plan.claims) n += SEP + cells(`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`)
+    if (plan.reason !== null) n += SEP + cells(plan.reason)
     return n
   }
 
@@ -137,6 +152,8 @@ const fit = (b: Band, width: number | null): Plan => {
   plan.claims = false
   if (total() <= limit) return plan
   plan.orch = false
+  if (total() <= limit) return plan
+  if (plan.reason !== null) plan.reason = REASON_SHORT
   if (total() <= limit) return plan
   plan.status = false
   if (total() <= limit) return plan
@@ -154,6 +171,8 @@ const fit = (b: Band, width: number | null): Plan => {
   plan.running = b.running > 0 ? `${b.running} running` : null
   if (total() <= limit) return plan
   plan.running = null
+  if (total() <= limit) return plan
+  plan.reason = null
   return plan
 }
 
@@ -288,6 +307,8 @@ export const register: Register = on => {
           {p.claims && b.claims > 0 ? (
             <Text color="magenta">{`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`}</Text>
           ) : null}
+          {p.reason !== null ? sep : null}
+          {p.reason !== null ? <Text color="red">{p.reason}</Text> : null}
           <Text> </Text>
         </Box>
       )

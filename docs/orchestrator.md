@@ -317,7 +317,9 @@ pending decision turns out to be unnecessary, `tulpar decision withdraw <sefer> 
 --text-file <path>` records why and keeps the row (nothing is ever silently dropped). If one
 you sent to yourself turns out to need the user after all, or the reverse,
 `tulpar decision reroute <sefer> <id> --to owner|orchestrator` re-raises it under the right
-audience without losing the original.
+audience without losing the original. Withdrawing, rerouting or answering the last owner decision
+of a `waiting_owner` sefer does not clear that status; the tool says so, and only the user's own
+`tulpar sefer resume <sefer>` does.
 
 If the user wants to pause rather than close, `tulpar sefer pause <sefer> --text-file <path>`
 records why; `tulpar sefer resume <sefer>` restores whatever it was doing before.
