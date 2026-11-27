@@ -13,9 +13,27 @@
 #      never affected. Any other invocation → one clear stderr line naming the platform, exit 1.
 # Exit 1, never 2 or any other non-zero-but-surprising code: a missing binary must be a plain,
 # non-blocking hook error, never something that can trap a subagent or deny a tool call.
+# The same holds for a binary that IS found: for any `hook` invocation an exit code 2 from it
+# (a stale or mismatched binary rejecting a subcommand its hooks.json names) is mapped to 1,
+# stdout and stderr untouched, so it can never deny a tool call.
+
+# run_binary <path> <args...>: exec for everything but `hook`, which runs it and maps 2 -> 1.
+run_binary() {
+    bin="$1"
+    shift
+    if [ "$1" = "hook" ]; then
+        "$bin" "$@"
+        rc=$?
+        if [ "$rc" -eq 2 ]; then
+            exit 1
+        fi
+        exit "$rc"
+    fi
+    exec "$bin" "$@"
+}
 
 if [ -n "$TULPAR_BIN" ] && [ -f "$TULPAR_BIN" ] && [ -x "$TULPAR_BIN" ]; then
-    exec "$TULPAR_BIN" "$@"
+    run_binary "$TULPAR_BIN" "$@"
 fi
 
 # Resolve this script's own real directory, following symlinks (POSIX sh, no readlink -f).
@@ -44,7 +62,7 @@ platform="${os}-${arch}"
 target="$script_dir/../libexec/$platform/tulpar"
 
 if [ -n "$os" ] && [ -n "$arch" ] && [ -f "$target" ] && [ -x "$target" ]; then
-    exec "$target" "$@"
+    run_binary "$target" "$@"
 fi
 
 if [ "$1" = "hook" ]; then
