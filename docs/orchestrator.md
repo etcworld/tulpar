@@ -139,10 +139,14 @@ the single run of that role), and never saw that agent write the file with Write
 agent's own `report:` line is not subject to this rule, so an `unwritten` entry also means no
 usable `report:` line reached tulpar at that stop. The entry says which of three cases it was:
 no report line arrived, a line arrived but did not parse, or a line parsed but matched no
-eligible run (not this session, another agent's run, or no such run). The line is accepted as a
+eligible run (not this session, another agent's run, or no such run). An entry written by an
+older hook reads "report-line state not recorded" instead. The line is accepted as a
 bare `report: <absolute path>` on its own line, in any letter case, optionally wrapped in
 backticks or bold, with a `~/` path expanded against `HOME`; it must still be the agent's own
-final message (or its hand-back) and must name a report path of a run of this session.
+final message (or its hand-back) and must name a report path of a run of this session. A line
+whose value is not an absolute or `~/` path (for example `Report: done`) is not a report line.
+When several lines qualify, the last usable one wins, and a later line that is not usable never
+cancels an earlier usable line or the agent's hand-back.
 
 To recover, no agent work is needed: run `tulpar report check <path>`, and when it prints `ok`,
 `tulpar report ingest <path>`. That ingests the file as a manual ingest and finalizes the run. If
@@ -155,7 +159,9 @@ fallback that this write-binding rule can refuse.
 After a plugin update, a Claude Code session that was already running keeps the old hooks. Run
 `/reload-plugins` or restart the session. When the newest hook seen for the session is older than
 the CLI, `tulpar sefer status`, the status block and `tulpar statusline --json` show one warning
-line saying so.
+line saying so. Hooks too old to record their version cannot be compared that way: for them the
+warning appears only once the session holds a lease and an old hook has renewed it after the
+upgrade.
 
 The agent activity line also counts "untracked tooling": a subagent that stops with a type
 outside tulpar's own role catalogue (a built-in agent, another plugin's) in a session holding a
