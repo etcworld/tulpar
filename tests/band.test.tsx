@@ -294,3 +294,36 @@ test('a band value without reasons draws the normal row', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /sefer resume/ })).toBeUndefined()
   await ui.unmount()
 })
+
+const STALE = { ...FACTS, hook_warning: 'hooks in this session run tulpar 0.1.8, the CLI is 0.1.10: run /reload-plugins or restart the session' }
+
+test('a stale-hooks warning draws one highlighted segment, shorter when narrow, never past the width', async ($, on) => {
+  let facts: unknown = STALE
+  on('state.get', () => ({ value: { value: facts, version: 1 } }))
+
+  const wide = await $.ui.mount(at(140))
+  expect(await wide.find({ type: 'Text', text: /^ stale hooks: \/reload-plugins $/ })).toBeDefined()
+  await wide.unmount()
+
+  const seen = new Set<string>()
+  for (let w = 140; w >= 20; w--) {
+    const ui = await $.ui.mount(at(w))
+    const hit = await ui.find({ type: 'Text', text: /stale hooks/ })
+    const box = await ui.find({ type: 'Box' })
+    const texts = (await ui.findAll({ type: 'Text' })).map((t: { text: string }) => t.text)
+    await ui.unmount()
+    seen.add(hit ? (hit.text as string) : 'none')
+    for (const need of [' tulpar ', 'S-3', '2 owner']) expect([w, texts.includes(need)]).toEqual([w, true])
+    const row: string = box?.text ?? ''
+    if (8 + 1 + 4 + 3 + 3 + '2 owner'.length + 1 <= w) expect([w, graphemeWidth(row) <= w]).toEqual([w, true])
+  }
+  expect([...seen].sort()).toEqual([' stale hooks ', ' stale hooks: /reload-plugins ', 'none'].sort())
+
+  // No warning (null, absent): no segment.
+  for (const f of [FACTS, { ...FACTS, hook_warning: null }]) {
+    facts = f
+    const ui = await $.ui.mount({ ...BAND })
+    expect(await ui.find({ type: 'Text', text: /stale hooks/ })).toBeUndefined()
+    await ui.unmount()
+  }
+})

@@ -10,6 +10,7 @@ export type Band = {
   claims: number
   attention: boolean
   reasons: string[]
+  hook_warning?: string | null
 }
 
 export type Pending = { upgrade_pending: true }
