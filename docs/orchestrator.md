@@ -132,12 +132,40 @@ CLI) is ingested only if it actually wrote or edited that exact report path itse
 Write or Edit tool — a report dropped at that path by anything else (the orchestrator, a stale
 leftover file) is never ingested that way. When that proof is missing, nothing is
 applied, the run is marked `bad_report` (so it no longer counts as running), and the status
-block's "missed reports" line shows that path with reason `unwritten` and a hint to run
-`tulpar report check` / `tulpar report ingest`, exactly like a schema failure: fix it by having the agent itself write its report with Write or
-Edit and end its turn naming it in its own `report: <path>` line, which stays trusted
-regardless. Always have every agent do both — write the report file with Write/Edit, then print
-`report: <path>` as (or in) its final message — so a report is never left waiting on a fallback
-that this write-binding rule can refuse.
+block's "missed reports" line shows that path with reason `unwritten`.
+
+What `unwritten` means: tulpar found the report only by a fallback (the platform's `agent_id`, or
+the single run of that role), and never saw that agent write the file with Write or Edit. The
+agent's own `report:` line is not subject to this rule, so an `unwritten` entry also means no
+usable `report:` line reached tulpar at that stop. The entry says which of three cases it was:
+no report line arrived, a line arrived but did not parse, or a line parsed but matched no
+eligible run (not this session, another agent's run, or no such run). An entry written by an
+older hook reads "report-line state not recorded" instead. The line is accepted as a
+bare `report: <absolute path>` on its own line, in any letter case, optionally wrapped in
+backticks or bold, with a `~/` path expanded against `HOME`; it must still be the agent's own
+final message (or its hand-back) and must name a report path of a run of this session. A line
+whose value is not an absolute or `~/` path (for example `Report: done`) is not a report line.
+When several lines qualify, the last usable one wins, except that a line naming the run already
+bound to the stopping agent is preferred over a later line naming an unbound run of the same role.
+A later line that is not usable never cancels an earlier usable line, in the same message or in
+another hand-back call of the same agent: every hand-back's report lines are kept, newest first,
+without repeats, up to 4096 bytes, and when that is exceeded lines that can never be used (another
+session's or another agent's run, a finished run, no such run) go first, then the oldest.
+
+To recover, no agent work is needed: run `tulpar report check <path>`, and when it prints `ok`,
+`tulpar report ingest <path>`. That ingests the file as a manual ingest and finalizes the run. If
+you do want the agent to redo it, have it delete its shell-written file and then Write it afresh
+(creating a new file needs no Read first), and end its turn with its `report: <path>` line.
+Ideally every agent does both from the start: write the report file with Write or Edit, then
+print `report: <path>` as (or in) its final message, so a report is never left waiting on a
+fallback that this write-binding rule can refuse.
+
+After a plugin update, a Claude Code session that was already running keeps the old hooks. Run
+`/reload-plugins` or restart the session. When the newest hook seen for the session is older than
+the CLI, `tulpar sefer status`, the status block and `tulpar statusline --json` show one warning
+line saying so. Hooks too old to record their version cannot be compared that way: for them the
+warning appears only once the session holds a lease and an old hook has renewed it after the
+upgrade.
 
 The agent activity line also counts "untracked tooling": a subagent that stops with a type
 outside tulpar's own role catalogue (a built-in agent, another plugin's) in a session holding a

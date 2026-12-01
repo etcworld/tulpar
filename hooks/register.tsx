@@ -34,6 +34,7 @@ const parse = (text: string): Band | Pending | null => {
     claims: o.claims,
     attention: o.attention === true,
     reasons: Array.isArray(o.reasons) ? o.reasons.filter((r): r is string => typeof r === 'string') : [],
+    hook_warning: typeof o.hook_warning === 'string' && o.hook_warning !== '' ? o.hook_warning : null,
   }
 }
 
@@ -106,6 +107,11 @@ const truncate = (t: string, room: number): string | null => {
 const REASON = 'waiting_owner — owner: tulpar sefer resume'
 const REASON_SHORT = 'owner: sefer resume'
 
+// The session runs hooks older than the CLI (`hook_warning` is set): a short highlighted segment,
+// its full sentence stays in the status block.
+const WARN = 'stale hooks: /reload-plugins'
+const WARN_SHORT = 'stale hooks'
+
 type Plan = {
   title: string | null
   status: boolean
@@ -113,11 +119,12 @@ type Plan = {
   claims: boolean
   running: string | null
   reason: string | null
+  warn: string | null
 }
 
 // What of the row fits `width` cells (null: no width known, draw everything). Dropped in this
-// order: claims, orch, the reason's long wording, status, title (cut with an ellipsis first), the
-// running detail, the running count, the reason. The badge, the attention mark, the sefer id and the owner count stay.
+// order: claims, orch, the reason's long wording, the stale-hooks wording, status, title (cut with an
+// ellipsis first), the running detail, the running count, the stale-hooks segment, the reason. The badge, the attention mark, the sefer id and the owner count stay.
 const fit = (b: Band, width: number | null): Plan => {
   const title = b.title.replace(/\s+/g, ' ').trim()
   const detail =
@@ -131,6 +138,7 @@ const fit = (b: Band, width: number | null): Plan => {
     claims: b.claims > 0,
     running: b.running > 0 ? `${b.running} running${detail}` : null,
     reason: b.attention && (b.reasons ?? []).includes('waiting_owner_no_decision') ? REASON : null,
+    warn: b.hook_warning ? WARN : null,
   }
   if (width === null) return plan
 
@@ -145,6 +153,7 @@ const fit = (b: Band, width: number | null): Plan => {
     if (plan.running !== null) n += SEP + cells(plan.running)
     if (plan.claims) n += SEP + cells(`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`)
     if (plan.reason !== null) n += SEP + cells(plan.reason)
+    if (plan.warn !== null) n += SEP + 2 + cells(plan.warn) // padded by one space each side
     return n
   }
 
@@ -154,6 +163,8 @@ const fit = (b: Band, width: number | null): Plan => {
   plan.orch = false
   if (total() <= limit) return plan
   if (plan.reason !== null) plan.reason = REASON_SHORT
+  if (total() <= limit) return plan
+  if (plan.warn !== null) plan.warn = WARN_SHORT
   if (total() <= limit) return plan
   plan.status = false
   if (total() <= limit) return plan
@@ -171,6 +182,8 @@ const fit = (b: Band, width: number | null): Plan => {
   plan.running = b.running > 0 ? `${b.running} running` : null
   if (total() <= limit) return plan
   plan.running = null
+  if (total() <= limit) return plan
+  plan.warn = null
   if (total() <= limit) return plan
   plan.reason = null
   return plan
@@ -309,6 +322,12 @@ export const register: Register = on => {
           ) : null}
           {p.reason !== null ? sep : null}
           {p.reason !== null ? <Text color="red">{p.reason}</Text> : null}
+          {p.warn !== null ? sep : null}
+          {p.warn !== null ? (
+            <Text bold color="black" backgroundColor="yellow">
+              {` ${p.warn} `}
+            </Text>
+          ) : null}
           <Text> </Text>
         </Box>
       )
