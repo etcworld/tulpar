@@ -145,8 +145,12 @@ bare `report: <absolute path>` on its own line, in any letter case, optionally w
 backticks or bold, with a `~/` path expanded against `HOME`; it must still be the agent's own
 final message (or its hand-back) and must name a report path of a run of this session. A line
 whose value is not an absolute or `~/` path (for example `Report: done`) is not a report line.
-When several lines qualify, the last usable one wins, and a later line that is not usable never
-cancels an earlier usable line or the agent's hand-back.
+When several lines qualify, the last usable one wins, except that a line naming the run already
+bound to the stopping agent is preferred over a later line naming an unbound run of the same role.
+A later line that is not usable never cancels an earlier usable line, in the same message or in
+another hand-back call of the same agent: every hand-back's report lines are kept, newest first,
+without repeats, up to 4096 bytes, and when that is exceeded lines that can never be used (another
+session's or another agent's run, a finished run, no such run) go first, then the oldest.
 
 To recover, no agent work is needed: run `tulpar report check <path>`, and when it prints `ok`,
 `tulpar report ingest <path>`. That ingests the file as a manual ingest and finalizes the run. If
