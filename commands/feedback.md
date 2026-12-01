@@ -1,7 +1,6 @@
 ---
 description: Turn a problem or a wish into a GitHub issue on etcworld/tulpar, using the standard template.
 argument-hint: "[bug|feature] [short description]"
-disable-model-invocation: true
 ---
 
 The user's words so far: $ARGUMENTS
@@ -9,6 +8,13 @@ The user's words so far: $ARGUMENTS
 This command is also the single standard for tulpar feedback. The GitHub issue forms under
 `.github/ISSUE_TEMPLATE/` produce the same sections in the same order; if one changes, change
 both. Nothing is sent anywhere without an explicit yes from the user in this conversation.
+
+The orchestrating session may start this command itself when it has a finding worth filing. That
+changes nothing below: the same sections, the same filters and the same Step 5 question to the
+user apply, and nothing is created until the user answers yes to it. When the orchestrating
+session started it, the body ends with one extra line after the Environment bullets (outside any
+section): `Filed on the owner's behalf by the orchestrating session.` The user sees that line in
+the Step 5 render like the rest of the issue.
 
 ## 1. Kind
 
@@ -68,8 +74,9 @@ it to them exactly as it would appear, before anything is included:
   status). Then check the held id: it must match `^S-[0-9]+$` exactly. If it does not, skip this
   whole Context item and do not run the second filter; the id is never put into a command line
   otherwise. If it matches, run
-  `tulpar sefer list | awk '$1=="<held id>" && $3 ~ /^(ticket|review|ops|research|sprint)$/ && $4 ~ /^(open|in_progress|paused|waiting_owner|done|cancelled)$/ {print $3, $4}'`
-  (prints `<kind> <status>`). If the session holds none, say so and skip this item.
+  `tulpar sefer list | sed -nE 's/^<held id>[[:space:]]+[^[:space:]]+[[:space:]]+(ticket|review|ops|research|sprint)[[:space:]]+(open|in_progress|paused|waiting_owner|done|cancelled)([[:space:]].*)?$/\1 \2/p'`
+  (prints `<kind> <status>`; the snippet deliberately has no dollar-digit field reference, because
+  Claude Code replaces those with the command's arguments). If the session holds none, say so and skip this item.
 - The last few failure events from the `at`/`kind` lines of that same filtered output: kinds
   `ingest_error`, `render_error`, `report_rejected`, `report_not_ingested`, `hook_gave_up`,
   `hook_blocked`, `hook_role_mismatch`, `hook_unmapped`, `run_abandoned`, `sefer_lease_lost`,

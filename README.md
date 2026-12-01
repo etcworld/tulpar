@@ -47,6 +47,12 @@ standard template. It asks whether it is a bug or a feature, collects each requi
 your own words (asking only for what is missing), renders the whole issue and shows it to you.
 Nothing is sent without your explicit yes.
 
+The orchestrating session can start `/tulpar:feedback` itself when it has a finding worth filing,
+so you do not have to retype it. The consent step is unchanged: you are shown the full issue
+(title, body, labels, target repo) and nothing is created until you answer yes to that exact
+question. An issue started this way ends with the line "Filed on the owner's behalf by the
+orchestrating session."
+
 - Bug (labels `bug`, `feedback`): Summary, What happened, What I expected, Steps to reproduce
   ("not sure" is fine), How often (always / sometimes / once), Impact (blocks my work / annoying /
   cosmetic), Environment (required); Context (optional).
