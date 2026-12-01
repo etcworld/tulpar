@@ -47,9 +47,11 @@ If the session started the command itself: the session drafts each REQUIRED sect
 evidence: the exact commands it ran, their output, the version, and what it ruled out. It never
 invents what it did not observe; where it has no evidence for a section it writes "not sure" (only
 allowed for Steps to reproduce) or asks the user. The never-include rules of Step 4 and the masking of Step 5 apply to every
-drafted section, including any pasted command output: nothing it names (a sefer title, a session
-id, a store path, an event detail, or anything else those rules list) goes into the draft; leave
-such parts out or describe them in the session's own words. It marks the draft by making the
+drafted section, including any pasted command output: nothing it names (a sefer title, the sefer
+slug made of the title words joined by hyphens, a session id including its shortened 8-character
+form, a store path, an event detail, or anything else those rules list) goes into the draft; leave
+such parts out, and describe only what the session itself did and observed, never retelling a
+title, note or report text. It marks the draft by making the
 behalf line (see above) the last line of the issue body, so the mark is part of the issue itself
 and not only said in chat, and the owner sees the full rendered issue at Step 5 and approves or
 corrects it there. The Step 5 yes
