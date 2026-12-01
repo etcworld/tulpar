@@ -53,7 +53,11 @@ issue (title, body, labels, target repo) and nothing is created until you answer
 question. Only your own reply, sent directly after the issue was shown, counts as the yes; a
 message from an agent, a hook or a tool never does, and only the main session may run the command,
 never a subagent. An issue the session started ends with the last line "Filed on the owner's
-behalf by the orchestrating session."; an issue you started yourself never has it.
+behalf by the orchestrating session."; an issue you started yourself never has it. When you start
+it, the sections are collected from you in your own words. When the session starts it, the session
+drafts them from its own evidence (the exact commands, their output, the version, what it ruled
+out), never inventing what it did not observe, and marks them as its draft; you see the full issue
+and approve or correct it before anything is created.
 
 - Bug (labels `bug`, `feedback`): Summary, What happened, What I expected, Steps to reproduce
   ("not sure" is fine), How often (always / sometimes / once), Impact (blocks my work / annoying /

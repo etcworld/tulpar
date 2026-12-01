@@ -38,9 +38,17 @@ guess it.
 
 ## 2. Collect the required sections
 
-Collect each REQUIRED section below from the user, in their own words. Ask only for what is still
-missing, a couple of questions at a time. Never invent, paraphrase into something new, or fill in
-content the user did not give. "Not sure" is an acceptable answer for Steps to reproduce.
+If the user started the command: collect each REQUIRED section below from the user, in their own
+words. Ask only for what is still missing, a couple of questions at a time. Never invent,
+paraphrase into something new, or fill in content the user did not give. "Not sure" is an
+acceptable answer for Steps to reproduce.
+
+If the session started the command itself: the session drafts each REQUIRED section from its own
+evidence: the exact commands it ran, their output, the version, and what it ruled out. It never
+invents what it did not observe; where it has no evidence for a section it writes "not sure" (only
+allowed for Steps to reproduce) or asks the user. It marks the sections as its own draft, and
+the owner sees the full rendered issue at Step 5 and approves or corrects it there. The Step 5 yes
+rule is exactly as strict as for a user-started command.
 
 Bug: title `[bug] <summary>`, labels `bug`, `feedback`.
 
