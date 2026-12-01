@@ -162,7 +162,10 @@ Write the brief as JSON at the `briefs` path `tulpar sefer paths <sefer>` printe
 - `objective`: the one thing this run must answer or do
 - `project`: `{"path": "<absolute repo path>"}`
 - `inputs`: `[{"path": ..., "why": ...}, ...]`
-- `constraints`: a list of strings (constraint-set/lens names or inline rules)
+- `constraints`: a list of strings (constraint-set/lens names or inline rules). An entry of
+  1 to 64 characters made only of letters, digits, `-`, `_` and `.` is read as a name and
+  looked up; anything else (spaces, other punctuation, longer) is an inline rule and is never
+  checked. An unknown name gives one warning line per command, listing every such name.
 - `stop_conditions`: a list of strings naming what "done" looks like for this run
 - `deliverable`: `{"report": "<the reports path tulpar sefer paths printed>/<name>.json"}` —
   spelled out in full and absolute, exactly as printed, so the agent never has to resolve it
