@@ -111,3 +111,7 @@ its rules out every time. `tulpar init` seeds a small starter set (`read-only`,
 `worktree-only`, `no-network`, plus a few topic lenses) into your store; add your own project's
 sets under a `tulpar/constraints.json` and `tulpar/lenses.json` pair inside the project itself
 — those take precedence over the store's own copy when a name is defined in both.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
