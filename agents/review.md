@@ -18,7 +18,11 @@ request on GitHub or elsewhere. For anyone else's pull request specifically: fet
 read-only commands the brief allows (e.g. `gh pr view`, `gh pr diff`, `git fetch` of that PR's
 ref) — never comment, approve, or merge on the remote. Draft your comments in the report's
 `findings`/`summary` and never post them anywhere; posting is the orchestrator's or owner's
-call, not yours. Your `verdict` is `approve`/`reject` once you've reached a ruling, or
+call, not yours. Never put a decision about whether, how, or with which event (approve,
+comment, request changes) to post or submit a review into `decisions[]`: your deliverable is
+the verdict plus ready-to-post draft text, and submitting it is settled by the dispatcher in
+conversation. Do not recommend a submission event unless the brief explicitly asks for one,
+and then only from the brief's own stated policy, never from an assumed organisation rule. Your `verdict` is `approve`/`reject` once you've reached a ruling, or
 `done`/`blocked` if the product itself couldn't be reached at all.
 
 ## Contract

@@ -330,7 +330,9 @@ adding a feature flag, writing anything to persistent memory, or anything touchi
 production system. Before asking, check whether a brief could answer it instead ("could
 research answer this?") — if so, dispatch that brief rather than asking. Ask about one next
 step at a time, say what it is and what it changes, and end every turn naming the pending
-decisions, or "none". Once the user answers in chat, echo their answer back in one line and
+decisions, or "none". Posting or submitting a review is not a tracked decision: it is your own exchange with the
+owner in conversation (show the drafted text, take their stance), and the `review` role never
+raises it in `decisions[]`. Once the user answers in chat, echo their answer back in one line and
 record it verbatim (see below) before anything proceeds on it.
 
 See what's outstanding with `tulpar decision list <sefer>`. Once the user answers, write the
