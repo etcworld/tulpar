@@ -72,6 +72,70 @@ you see the full issue and approve or correct it before anything is created.
   kinds and times of the last few failure events. You see exactly what would be included first;
   notes, briefs, reports, file contents and decision text are never included. Your home directory
   is masked as `~` everywhere.
+- Before anything is created, `tulpar feedback scan` checks the title and body files, and `gh`
+  runs only if it exits 0 (both are one command line). On a match it refuses and prints only the
+  category and line of each hit (exit 1), never the value; you then fix the text and approve
+  again. It is a safety net, not a guarantee: you still read the whole issue first. Text is
+  normalised before matching (case, spacing, punctuation, line breaks, full-width and look-alike
+  letters, accents and combining marks, so a note in Turkish matches in capitals, without its
+  diacritics and in decomposed form), then it looks for:
+  - a home directory or user path in any spelling (macOS, Linux, Windows and WSL forms, an
+    export home or a mounted volume, `~name/`, URL-encoded, or dash-encoded as in Claude Code's
+    project folder names, also when nested in another path); a placeholder user name such as
+    `you` or `...`, and a web API path that follows an HTTP method (`GET`, `POST`...), are fine;
+  - an e-mail address (not a version pin such as `pkg@1.2.3`), a UUID, or the first 7 characters
+    of a session id the store knows;
+  - the store path (also with `~` or `$HOME` for the home directory, whatever its length, and its
+    last directory name, unless that is a generic word) and a `sefers/S-<n>/` path;
+  - the title or slug of a sefer in the store: it needs at least two significant words, and any
+    run of them holding at least half of the words matches (a one-word title never does);
+    likewise the name of a run or branch (all its words, two or more, 4 letters together at
+    least: `rho-fix` and `fix/tau` match; a branch is also matched without its `feature/` or
+    `fix/` prefix, a run without its step word such as `-impl`, either without a ticket key,
+    and a ticket key such as `PAY-1234` alone; a name made only of generic words or of tulpar's
+    own, such as `web-api` or `feedback-scan`, is skipped), a Jira key of any length (`QA-7`) or
+    `owner/repo` that `sefer import` recorded, and the project path of a run: in full, with `~`
+    or `$HOME` for the home directory, and its last directory name alone when that has 4 or more
+    characters and is not a generic word such as `src`, `app`, `docs` or `work` (a name of two
+    or more words such as `zeta-api` matches from 4 letters together; a generic last directory
+    is matched together with the directory above it, so `democorp/api` matches, with or without
+    the home part). A project directory name is reported as `project-name`;
+  - text copied from the store: owner notes, decisions, claims with their resolutions and
+    amendments, goals, missions, event details, plan items, subtasks and gate evidence, and the
+    text inside the report and brief files below `sefers/*/reports` and `sefers/*/briefs`, and the same two folders of archived
+    sefers under `archive/` (newest first across both, at most 4000 files, 1 MiB per file and 24 MiB in all; the rest is not read): any run
+    of 8 consecutive words matches, even with one word added or dropped, and from 9 words on even
+    with one word changed; a pasted JSON string counts its `\n` escapes as spaces; a stored text
+    of 3 to 7 words (20 characters or more) only when quoted whole. The template's own fixed
+    wording does not count as a quote: the line `Filed on the owner's behalf by the orchestrating session.`,
+    the section headings and the four Environment labels. Nor do the Environment lines exactly
+    as the command writes them (an Environment section with any other text in it is read in
+    full), the fixed answers of the enumerated fields (always, sometimes, once, blocks my work,
+    annoying, cosmetic, high, medium, low, none, not sure) and the lines of the example body
+    in the command file. A match never runs across a `### ` heading: each section is read on
+    its own. Everything else is, tulpar's own messages included (paraphrase them);
+  - your Jira site (`TULPAR_JIRA_SITE`), `atlassian.net`, `atlassian.com` and `jira.com` hosts;
+  - any URL or host other than `github.com/etcworld/tulpar`, `github.com/anthropics/claude-code`,
+    `docs.anthropic.com`, `docs.claude.com`, `code.claude.com`, `claude.ai`, `sqlite.org` and
+    `cli.github.com`: also `user@host:path` clone and copy addresses (only
+    `git@github.com:etcworld/tulpar.git` is fine), a bare host name with a known top-level domain
+    (a name ending in `.internal`, `.local` or `.corp` included; code such as `console.info(`,
+    `process.env.HOME` or `self.store` is not read as a host), a single name with a common service port such as
+    `devbox:8080`, and a network share such as `\\server\share`;
+  - a token or key that looks like a secret, including PEM headers, a secret-looking name (key,
+    token, secret, password, auth...) followed by `=` or `:` and 16 or more hex or base64
+    characters (or 12 or more that mix three of upper case, lower case, digits and punctuation),
+    the same values after a flag such as `--token` or `-p` or after `the token is`, and any
+    32-character string that looks random;
+  - this machine's account name and host name as whole words (names under 3 characters and
+    generic ones such as `root` are ignored; the account name inside `etcworld/tulpar` is fine);
+  - a reserved internal name.
+
+  The scan never changes what the store holds and sends nothing anywhere. It can still miss a
+  spelling or a paraphrase it does not know, such as a one-word client name, a short quote of a
+  note, or a two-label host name under a country code or a file-like ending such as `democorp.in` or
+  `democorp.app`. If it cannot run (exit
+  2, an older binary without the command, or a platform without a binary) nothing is created.
 - Filing an issue, with this command or through the web forms, needs a GitHub account with access to
   the repository.
 - It needs the GitHub CLI: install `gh` and run `gh auth login`. Without it the command shows the

@@ -138,17 +138,45 @@ and labels) was shown. On edits, re-render and ask again.
 Never put the user's text into a shell command line. Make a temporary directory with
 `mktemp -d`, then create two NEW files inside it (a title file and a body file) with the Write
 tool (never `echo` or a heredoc; never overwrite an existing file), holding the masked title and
-the body. Then run:
+the body. Then run the leak scan and `gh` as ONE command line, so that `gh` cannot run unless the
+scan exits 0:
 
-`gh issue create --title "$(cat <title file>)" --body-file <body file> --label bug --label feedback --repo etcworld/tulpar`
+`tulpar feedback scan --title-file <title file> --body-file <body file> && gh issue create --title "$(cat <title file>)" --body-file <body file> --label bug --label feedback --repo etcworld/tulpar`
 
-(use `--label enhancement --label feedback` for a feature). Print the issue URL `gh` returns.
-Remove that temp directory (`rm -r` on the exact path `mktemp -d` printed) on every way out of this
-step: after success, after a `gh` failure (once the retry and the fallback below are done), and when
-the user says no or abandons the issue after the directory was made. Never leave it behind.
+(use `--label enhancement --label feedback` for a feature; use `"${CLAUDE_PLUGIN_ROOT}/bin/tulpar"`
+in place of `tulpar` if `tulpar` isn't on `PATH`.) Never run `gh issue create` on its own, never
+split this line, and do not edit either file once it is written; if a file changes, run the line
+again. The scan never changes what the store holds and sends nothing anywhere; it prints `clean` and
+exits 0 when it found nothing, and only then does `gh` run and print the issue URL.
 
-If `gh` reports that a label does not exist, retry ONCE without the missing label(s), same title
-and body, and tell the user which label was dropped. Do not change anything else on that retry.
+Read the outcome from the output, not from the exit code alone:
+
+- Hits: the output is one `<file>:<line>: <category>` line per hit (never the matched value) and
+  the exit code is 1. This is the only outcome that means "the text must change". `gh` did not
+  run and nothing was created. Remove the temp directory (`rm -r` on the exact path `mktemp -d`
+  printed), tell the user which categories were found and on which lines (never the values, and do
+  not look them up in the store to quote them), and go back to Step 5: fix the text, mask,
+  render, ask for the yes again, then redo this step with a new temp directory. If a flagged
+  line quotes a message that tulpar itself printed (an error, a refusal or help text), paraphrase
+  it in your own words instead of pasting it: such messages can carry names from the store, so
+  the scan does not let them through. The fixed behalf line, the section headings, the four
+  Environment lines exactly as Step 3 writes them, and the fixed answers of the enumerated fields do not
+  count as stored text, so leave them as they are.
+- Anything else that is not a success: exit 2, an unreadable file or store, an older `tulpar`
+  that has no `feedback scan` command (a usage error), or exit 1 with NO `<file>:<line>:
+  <category>` line in the output (for example the launcher's "this platform ... is not supported
+  yet"). `gh` did not run. Say that the check could not run, remove the temp directory, and stop.
+  Never skip the scan, and never create the issue because the scan was unavailable.
+- `clean` and then an error from `gh`: the scan passed and the failure is `gh`'s; see below.
+
+Print the issue URL `gh` returns. Remove that temp directory (`rm -r` on the exact path
+`mktemp -d` printed) on every way out of this step: after success, after a `gh` failure (once the
+retry and the fallback below are done), and when the user says no or abandons the issue after the
+directory was made. Never leave it behind.
+
+If `gh` reports that a label does not exist, run the same single line ONCE more without the
+missing label(s), same title and body, and tell the user which label was dropped. Do not change
+anything else on that retry.
 
 If `gh` is not installed, is not authenticated (`gh auth login` fixes that), the user has no
 access to the repository (filing an issue needs a GitHub account with access to it), or the command fails for any other reason, including the retry: do not fail
