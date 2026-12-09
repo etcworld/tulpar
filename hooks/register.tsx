@@ -103,9 +103,10 @@ const truncate = (t: string, room: number): string | null => {
 }
 
 // Why the `!` is lit, when the cause is not visible in the row itself: a waiting_owner sefer
-// with no owner decision pending, which only the owner's own resume clears.
-const REASON = 'waiting_owner — owner: tulpar sefer resume'
-const REASON_SHORT = 'owner: sefer resume'
+// with no blocking owner decision pending (a leftover; new ones clear themselves), which
+// `tulpar sefer resume` clears.
+const REASON = 'waiting_owner, nothing pending — tulpar sefer resume'
+const REASON_SHORT = 'stuck: sefer resume'
 
 // The session runs hooks older than the CLI (`hook_warning` is set): a short highlighted segment,
 // its full sentence stays in the status block.

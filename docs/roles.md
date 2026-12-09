@@ -28,12 +28,15 @@ entries in a report's `gates[]` or use the `approve`/`reject` verdict. Every oth
 leave `gates` empty. A run can never gate its own work.
 
 Only `plan` may put an entry in a report's `plan` field — every other role leaves it absent.
-Approving a plan version, or resuming a `waiting_owner` sefer, is an owner command
-(`tulpar plan approve`, `tulpar sefer resume`); no agent, `plan` included, ever runs either.
+Approving a plan version (`tulpar plan approve`) is the orchestrator's own step after it
+reviews the draft — the plan is how tulpar does the work, not an owner question; no agent, `plan`
+included, ever runs it. Resuming a manually paused sefer (`tulpar sefer resume`) is an owner command.
 
-Any role's report with an owner-audience decision carrying a non-empty `blocks` pauses the
-whole sefer (`waiting_owner`) until the owner runs `tulpar sefer resume`, so use it only when
-work truly cannot go on.
+A report's owner-audience decision is not shown to the owner: it is held in the orchestrator's
+queue, which answers it, researches it or rewrites it in plain words and escalates it. Only an
+escalated question that carries a non-empty `blocks` makes the sefer wait (`waiting_owner`) until
+it is answered, and the sefer then returns to its earlier status by itself. A report with verdict
+`blocked` goes to the orchestrator, not to the owner.
 
 ## Escalation rule
 

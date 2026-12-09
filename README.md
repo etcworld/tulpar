@@ -28,8 +28,11 @@ Supported platform: Apple Silicon macOS (`darwin-arm64`).
 - `/tulpar:list` — a tree of every sefer with pending-decision/running-run counts.
 - `/tulpar:complete <S-n> [--cancel]` — close (or cancel) a sefer, with your say-so.
 
-You'll only be asked for real decisions (approving a plan, money, publishing, taste, a paused
-sefer); everything else the orchestrator decides and tells you about. The record lives in your
+You'll only be asked for real decisions (money, publishing, taste, growing the scope of what you
+agreed), asked one at a time in plain words, with the background, what each option means, a
+recommendation and what happens if nobody answers; a question an agent addresses to you goes to
+the orchestrator first, which answers it or rewrites it for you. Everything else the orchestrator decides and tells you about — including the plan, which
+is how the work gets done, not something you approve. The record lives in your
 tulpar store (`~/tulpar`, or `$TULPAR_HOME`).
 
 ## Jira

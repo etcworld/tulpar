@@ -167,11 +167,14 @@ const TITLES = [
   'x'.repeat(200),
 ]
 
+// One test per title and attention value: each sweeps every width 20..140 (about 120 mounts,
+// well inside the 5000 ms limit), where one test over all the titles (about 1,000 mounts) timed
+// out. The same widths, titles and checks as before, only spread over separate tests.
 for (const attention of [true, false]) {
-  test(`the drawn row never passes the width, widths 20..140, attention ${attention}`, async ($, on) => {
-    let facts: unknown = null
-    on('state.get', () => ({ value: { value: facts, version: 1 } }))
-    for (const title of TITLES) {
+  for (const [n, title] of TITLES.entries()) {
+    test(`the drawn row never passes the width, widths 20..140, attention ${attention}, title ${n}`, async ($, on) => {
+      let facts: unknown = null
+      on('state.get', () => ({ value: { value: facts, version: 1 } }))
       facts = { ...FACTS, sefer: 'S-12345', title, status: 'waiting_owner', attention }
       const core = 8 + 1 + (attention ? 4 : 0) + 7 + 3 + '2 owner'.length + 1
       for (let w = 140; w >= 20; w--) {
@@ -190,8 +193,8 @@ for (const attention of [true, false]) {
           expect([tag, scalarWidth(row) <= w]).toEqual([tag, true])
         }
       }
-    }
-  })
+    })
+  }
 }
 
 const PENDING = { upgrade_pending: true }
@@ -244,7 +247,7 @@ test('a waiting_owner sefer with no owner decision says why next to the mark', a
 
   const wide = await $.ui.mount(at(140))
   expect(await wide.find({ type: 'Text', text: /!/ })).toBeDefined()
-  expect(await wide.find({ type: 'Text', text: /^waiting_owner — owner: tulpar sefer resume$/ })).toBeDefined()
+  expect(await wide.find({ type: 'Text', text: /^waiting_owner, nothing pending — tulpar sefer resume$/ })).toBeDefined()
   await wide.unmount()
 
   // Narrower: the short wording takes over somewhere between, then nothing.
@@ -255,7 +258,7 @@ test('a waiting_owner sefer with no owner decision says why next to the mark', a
     await ui.unmount()
     seen.add(hit ? (hit.text as string) : 'none')
   }
-  expect([...seen].sort()).toEqual(['none', 'owner: sefer resume', 'waiting_owner — owner: tulpar sefer resume'].sort())
+  expect([...seen].sort()).toEqual(['none', 'stuck: sefer resume', 'waiting_owner, nothing pending — tulpar sefer resume'].sort())
 })
 
 test('other attention reasons, or none, draw no reason text', async ($, on) => {

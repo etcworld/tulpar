@@ -52,8 +52,10 @@ with the user rather than guessing a third time. Record it with
 Resuming work: `tulpar sefer lease <sefer>` first, then `tulpar sefer take <sefer>` (see
 "Session ownership" below), then `tulpar sefer show <sefer>` and its folder's `summary.md` for
 the full picture. If the sefer is `done`/`cancelled`, ask the user before reopening it
-(`tulpar sefer reopen <sefer> --note-file <path>`). If it is `waiting_owner`, see "Owner
-decisions" below before dispatching anything else. End every turn — here and everywhere else —
+(`tulpar sefer reopen <sefer> --note-file <path>`). If it is `waiting_owner`, a blocking owner
+decision is pending: see "Owner decisions" below. Tulpar does not refuse a dispatch while
+it waits; only the items that depend on the pending decision wait, so go ahead with the rest. If it is
+`paused`, ask the user whether to `tulpar sefer resume` it. End every turn — here and everywhere else —
 naming the pending decisions, or "none" if there are none.
 
 ## Session ownership
@@ -86,7 +88,9 @@ hand-edit either file, or any other file under the store — they are regenerate
 database, and a hand edit is simply overwritten (and invisible to anyone who only reads the
 database). `tulpar sefer list` shows every sefer as a tree, with lease holder (who, and for
 how long), pending-decision and running-run counts; `done`/`cancelled` ones are hidden unless
-you ask for `--all`.
+you ask for `--all` or they still have a pending question. The decision column reads `dec N` for
+N questions put to the owner and `dec N+Mh` when M more are held (an agent asked for the owner
+and nobody has triaged them yet); `dec 0+2h` is two held and none with the owner.
 
 If something looks wrong — a sefer's folder in the wrong place, `summary.md` stale or hand
 edited, a lease that should have expired — run `tulpar sync` to see what it finds and
@@ -202,6 +206,20 @@ Write the brief as JSON at the `briefs` path `tulpar sefer paths <sefer>` printe
   against its own working directory
 - `plan_item`: `"<item id>"`, only when this brief is a wave item from an approved plan
 
+Put what is already settled into the brief, so the agent neither re-asks it nor contradicts it:
+
+- Cite every settled decision that touches the work, one plain line each (the question, then the
+  answer in words) in `objective` (an `inputs` entry needs a path, so it is no place for them).
+  `tulpar decision list <sefer>` shows the answered ones; an agent reads them as data and never
+  raises them again.
+- A gate brief (verify, audit, arbiter, review, claim-check) names the open claims it is meant to
+  settle, each as `claim:<id>` from `tulpar claim list <sefer>`, so its report closes them in
+  `resolved[]` instead of leaving them open.
+- When you have given the same answer to the same kind of question twice, make it a standing
+  rule: record it as a note (`tulpar sefer note <sefer> --author orchestrator`) and carry it into
+  the `constraints` of every later brief, so a third question never reaches the queue. Do not
+  use `tulpar sefer mission` for it: that replaces the whole mission the owner agreed.
+
 Any other top-level key makes the file invalid. Run `tulpar brief check <file>` and fix
 anything it flags before `tulpar run dispatch <file>` (which refuses outright once the sefer is
 `done`/`cancelled`).
@@ -220,13 +238,17 @@ each role pins its own model and effort, and passing either overrides that pin.
 
 ## Running the plan
 
-1. Dispatch `tulpar:plan` with a brief describing the goal. Run `tulpar plan show <sefer>` to
-   see the draft, explain it to the user in plain words, and wait for an explicit approval in
-   their own words (for example "approve" or "onaylıyorum") in direct reply to that question —
-   never infer approval from silence or a changed subject. Record their exact words verbatim
-   with `tulpar sefer note <sefer> --author owner --text-file <path>`, then run
-   `tulpar plan approve <sefer> <version>` yourself. Never approve without having just logged
-   that reply.
+1. Dispatch `tulpar:plan` with a brief describing the goal. The plan is tulpar's own: it says
+   HOW the agreed goal gets done, step by step, not WHAT the sefer is for, so the user is not
+   asked to approve it. Run `tulpar plan show <sefer>` and review the draft yourself — does each
+   item have a checkable done-means, the right role and a sound order, and does the whole stay
+   inside the agreed goal? If not, dispatch `tulpar:plan` again with what to fix. If it is
+   sound, run `tulpar plan approve <sefer> <version>` yourself, then tell the user the plan in a
+   few plain lines (what will be done, in what order) as information, not as a question. Anything
+   in a plan that is genuinely the user's — growing the scope beyond the agreed goal, money,
+   accounts, an outward or irreversible step, taste — is not approved by you on their behalf:
+   raise it as an owner decision (see "Owner decisions") and hold only the items that depend on
+   it; the rest of the plan goes ahead.
 2. For each plan item, in wave order: write its brief with `plan_item: "<item id>"` set, run
    `tulpar brief check <file>` and fix anything it flags, then `tulpar run dispatch <file>` and
    dispatch the item's role with the Agent tool. Never pass a model or a name — each role pins
@@ -235,7 +257,23 @@ each role pins its own model and effort, and passing either overrides that pin.
    `tulpar report check <file>` then `tulpar report ingest <file>` yourself. If the report file
    is missing entirely, dispatch the same agent once more with the same brief; if it is still
    missing after that, treat the item as blocked and tell the user rather than retrying again.
-4. After any `implement` run, dispatch a `tulpar:verify` — or `tulpar:audit` instead when the
+4. Right after each ingest, before you write the next brief, clear what the report left for you:
+   - Run `tulpar sefer triage <sefer>` (it only reads) and act on what it lists: stale or repeated
+     questions, deferrals whose condition is met, claims that read alike, claims that may be moot.
+   - Empty your own queue. Read `tulpar decision list <sefer>`: every question the report held for
+     you, and every one addressed to you, is yours to settle now. If it is a technical choice or
+     something research could settle, answer it
+     (`tulpar decision answer <sefer> <id> --option <label> --by orchestrator --text-file <path>`)
+     or dispatch the research, and tell the user in a plain line what you chose. If it is truly the
+     user's, do not forward it as it is: decide it first (a held question is theirs only when it is
+     money, accounts, a public or irreversible step, taste, legal or scope), rewrite it as the next
+     section says and escalate it.
+   - Close what an answer settled. Claims tied to a decision that is now answered show as maybe
+     moot: check each against the answer, then `tulpar claim moot <sefer> --decision <id>
+     --text-file <path>`, or `tulpar claim link <sefer> <id> --decision <id>` to attach a claim to
+     the decision that really governs it.
+   - Carry what was just settled into the next brief (see "Writing a brief").
+5. After any `implement` run, dispatch a `tulpar:verify` — or `tulpar:audit` instead when the
    change touches shared/production state or would be hard to undo — naming the implement run's
    brief and report as inputs. The investigator (verify/audit) and the implementer are always
    different runs — never the same name doing both. On a reject, fix it before moving on: a new
@@ -247,15 +285,16 @@ each role pins its own model and effort, and passing either overrides that pin.
    pins down a regression should land as a test that fails without the fix and passes with it
    (two-directional: it must fail on the OLD behaviour too, not just pass on the new one) —
    ask for that in the brief rather than accepting a fix with no such test.
-5. Treat every claim — yours or an agent's — as something to verify, not a fact; a flag an
+6. Treat every claim — yours or an agent's — as something to verify, not a fact; a flag an
    agent raises is a hypothesis until checked. Accept a correction on its merits regardless of
    who raised it.
 
 ## Iterating the plan
 
 A sefer is usually several rounds, not one: once the first plan version is done, dispatch
-`tulpar:plan` again with a brief describing what's left or newly needed, and approve the new
-draft the same way (step 1 above). Approving a new version links each of its items to a
+`tulpar:plan` again with a brief describing what's left or newly needed, and review and approve
+the new draft yourself the same way (step 1 above), telling the user the change in a few plain
+lines. Approving a new version links each of its items to a
 persistent subtask by the item's own id — an item that is truly IDENTICAL to one already
 finished in an earlier version (same id, same role, same done-means) carries that finished
 state forward automatically; nothing you already verified has to be redone just because the
@@ -268,7 +307,7 @@ plan item — is treated the same way: it resets to not-started the first time a
 up that id, with a note explaining why; re-mark it by hand with `tulpar subtask set` if you
 genuinely vouch for that progress. This is why subtasks (below) outlive any single plan
 version. Never close the sefer just because one plan version finished — only the user decides
-the sefer itself is done (see Owner decisions).
+the sefer itself is done (see Closing).
 
 A run's own report can land late — after you've already approved a newer plan version than the
 one it was dispatched against — or come from a run that was never dispatched against any plan
@@ -302,7 +341,11 @@ it out with `tulpar claim resolve <sefer> <id> --outcome proven|disproven|moot -
 (nothing is deleted), just marked. `tulpar claim list <sefer>` shows every claim, open and
 resolved. A gate-role report (verify/audit/arbiter/review/claim-check) can resolve claims
 directly too, via its own `resolved[]` field — exact text match on an open claim, same effect
-as `claim resolve`; a non-matching or ambiguous entry is dropped, never silently ignored. An
+as `claim resolve`; a non-matching or ambiguous entry is dropped, never silently ignored.
+Both `resolved[].claim` and `refines` take the claim's exact text or `claim:<id>` (the id
+`tulpar claim list` and the start digest show), which does not break on a long claim. A run is
+never named `orchestrator`: that word is what a claim closed without a run shows, so
+`run dispatch` refuses it. An
 agent's `unverified[]` entry can also carry `refines: "<exact open claim text>"` to sharpen an
 existing open claim in place instead of raising a near-duplicate — a repeat of the exact text
 of an already-open claim is never a new row either way; a repeat of an already-*resolved*
@@ -320,6 +363,57 @@ under its own heading in `sefer show` and `summary.md`. It stays resolvable, and
 `tulpar claim undefer <sefer> <id>` reopens it. An agent's `unverified[]` entry can carry
 `"defer_until": "<text>"` to be raised already deferred.
 
+Three prefixes in `--until` (or `defer_until`) are conditions tulpar watches, and the claim
+reopens by itself with a `claim_undeferred` event naming the cause: `run:<name>` when that run's
+report is ingested, `decision:<id>` when that decision is answered, `item:<id>` when that plan
+item's subtask is done or dropped (a run dispatched against that plan item that reports done
+finishes it, so that wakes the claim too). For example `tulpar claim defer <sefer> <id> --until
+run:live-check`. Any other text stays a plain note for a person; a value that starts with one of
+the three prefixes but does not parse (`decision:#7`, a run name with an underscore) is refused,
+in a report as well as by `claim defer`, so a claim is never parked where nothing lists it. `decision:<id>` is always the
+id of a decision already stored for the sefer (the number in `tulpar decision list`); an agent's
+report that wants to wait for a decision it raises in that same report writes
+`"defer_until": "this-decision:<index>"`, the position in its own `decisions[]`, and tulpar
+stores the real id. A condition that already held when the claim was deferred does not reopen
+the claim later by itself; `tulpar sefer triage` lists it. A deferral that can never be met (the
+decision was withdrawn or escalated, the run was never dispatched or was abandoned, the item
+left the plan) is listed by triage too, with the command that reopens the claim or points it at
+the decision that replaced it.
+
+A claim that only matters while something else stands can say so. An agent's `unverified[]`
+entry can carry `"about": "this-decision:0"` (the position in the same report's `decisions[]`),
+`"about": "decision:<id>"` (a decision already stored for the sefer; an unknown id is refused)
+or `"about": "item:<plan item id>"`; `decision:<n>` is a stored row id, not a position in the
+report (a report that still means a position gets a warning when `n` could also be one, and
+must write `this-decision:<n>`). A repeat of an open claim's exact text with an `about` links
+that open claim; if it already has a link to something else, that link is kept and a warning
+says so (`tulpar claim link` changes it on purpose). `tulpar claim link <sefer> <id> --decision <decision id>` (or
+`--item <plan item id>`) does it for a claim that already exists. When that decision is
+answered, withdrawn or rerouted, or the item is dropped or has left the approved plan, the claim
+shows as maybe moot in `tulpar claim list` and the state block. Close every such claim in one
+step with `tulpar claim moot <sefer> --decision <decision id> --text-file <path>` (or `--item
+<plan item id>`); each is kept, resolved as moot by the orchestrator. It refuses while the
+decision is still pending or the item is still in the plan, since a mistyped id would close
+those claims for good; if you mean it, add `--force --reason-file <path>` saying why (the reason
+is kept in the events, also when the target no longer stands and it was not needed). To settle one claim
+yourself, with no run behind it, use `tulpar claim resolve <sefer> <id> --outcome moot --by
+orchestrator --text-file <path>`.
+
+`tulpar sefer triage <sefer>` reads the sefer and writes nothing: pending decisions that have
+gone stale, repeated questions, deferrals whose condition is met, deferrals that can no longer
+be met, free-text deferrals that name
+a run which has since reported, maybe-moot claims, and open claims that read alike. Run it
+before you dispatch again and before you close. `tulpar sefer close` itself ends by listing
+every claim still open or deferred, each with the commands that close it as moot, written the way
+`claim moot` accepts them (with `--force --reason-file` while the decision is still pending or
+the item is still planned).
+
+A starting agent is handed the settled context of its sefer (answered decisions, open claims,
+and for a gate role the claims deferred to its run). When several agents of one role are
+started together in one session, nothing in what Claude Code sends says which run each is, so
+they get the part that holds for every run, without the claims deferred to one particular run;
+`tulpar claim list <sefer>` shows those, and your brief should carry what matters to a run.
+
 ## Owner decisions
 
 Most questions are yours to decide. Ask the user only when it is genuinely theirs: money,
@@ -327,21 +421,90 @@ accounts, an irreversible or outward-facing step, taste, legal/IP, re-reviewing 
 already approved, accepting a known risk, growing the scope of what was agreed, flipping a
 draft/ready flag, a fix needed after something was already pushed, opening a tracker ticket,
 adding a feature flag, writing anything to persistent memory, or anything touching a live
-production system. Before asking, check whether a brief could answer it instead ("could
-research answer this?") — if so, dispatch that brief rather than asking. Ask about one next
+production system. Never ask the user what research, an investigation or a scout could settle: before asking,
+check whether a brief could answer it ("could research answer this?") — if so, dispatch that
+brief rather than asking. Ask about one next
 step at a time, say what it is and what it changes, and end every turn naming the pending
 decisions, or "none". Posting or submitting a review is not a tracked decision: it is your own exchange with the
 owner in conversation (show the drafted text, take their stance), and the `review` role never
 raises it in `decisions[]`. Once the user answers in chat, echo their answer back in one line and
 record it verbatim (see below) before anything proceeds on it.
 
-See what's outstanding with `tulpar decision list <sefer>`. Once the user answers, write the
-answer to a file and run `tulpar decision answer <sefer> <id> --text-file <path>` — never
-paraphrase. You can log any other remark with
+A question for the user must stand on its own, as if they had read no report. Before you send one,
+check it against this list:
+
+- It is written in the language the user writes to you.
+- It gives the plain background: what the work is, in words a person outside the project follows.
+- It says what was already tried or checked, so they are not asked something that was answered.
+- Each option says what it concretely means for them (what happens, what it costs, whether it
+  can be undone), not just a label.
+- It states your recommendation and the reason for it, in the recommendation text and in what
+  each option means; the `why` field is something else (see below).
+- It says what happens if nobody answers.
+- It holds no commit id, `#` number, sefer id, path, `file:line`, run name, plan item id, branch
+  name or code. For example, ask "Should the first release include the paid plan, or only the free
+  one?", never "Should we take option b-2 from the report of the last run?".
+
+The fields are `context`, `why` (why only the user can settle it, not why you recommend an
+option) and `if_unanswered`, plus the question, the options and the
+recommendation (below). Ask one question at a time; a second one waits until the first is answered.
+
+See what's outstanding with `tulpar decision list <sefer>`. A question an agent addresses to the
+user is not shown to them: it is held in your queue, marked "proposed for the owner", and the
+user's count stays at 0 until you decide. A held question also lights the `!` on the band
+(reason `held_owner_question`), is listed in full in the state block, and stops the sefer from
+closing: `tulpar sefer close <sefer> --check` lists each one and `tulpar sefer close` refuses
+until every one is answered, withdrawn with a reason, or escalated. Answer it yourself if you can,
+or write it again for the user in plain words — their language, no commit ids, `#` numbers, sefer
+ids, paths, file:line references, run names, plan item ids, branch names, code in backticks or
+code-style names — and with `context` (what they need to know), `why` (why only they can settle
+it) and `if_unanswered` (what happens if nobody answers) filled in, each a real sentence of its
+own (at least three different words; not a dot, "n/a", a placeholder or one word repeated, not a
+pointer such as "details are in the report of the last run", and not a repeat of the question or
+of each other: each field must say something the question and the other fields do not, with at
+least one word of its own and not nearly the same words) — and run
+`tulpar decision escalate <sefer> <id> --file <path>`. That withdraws the held question, links the
+new one to it and, when it has `blocks`, makes the sefer `waiting_owner`. `decision raise` with
+audience `owner` holds a question to the same rules, and `decision reroute --to owner` is refused.
+If a late report from a run you gave up on brings a question into a sefer that is already closed,
+the ingest says so, the sefer stays closed, and `tulpar sefer list`, `tulpar sync` and
+`tulpar sefer triage <sefer>` show it until you answer or withdraw it. In a `done` or `cancelled`
+sefer both `tulpar decision raise` for the owner and `tulpar decision escalate` are refused, so the
+owner reopens it first with `tulpar sefer reopen <id>`, and only then is the question put to them.
+The one-time `notice:` line, shown at the next prompt or session start (also when the report
+arrives through the stop hook), goes to the session that holds the sefer's lease, else to the
+session that dispatched the run, else to the session that last worked on the sefer.
+A question that repeats an earlier one (same sefer, its parent or a child) is stored with
+`duplicate_of` and the state block shows the earlier answer next to it; copy it with
+`tulpar decision answer <sefer> <id> --same-as <earlier-id>` (orchestrator decisions only).
+Answer one decision at a time, each with its own `--option` and `--by`. Once the user answers,
+write the answer to a file and run
+`tulpar decision answer <sefer> <id> --option <label> --by owner --text-file <path>` — never
+paraphrase, and never record an answer without `--by`, which says who gave it. If you
+answer for them because they said you may, put their own words in a file and use
+`--by orchestrator --delegation-file <path>` instead; an owner decision refuses any other answer.
+`--option <label>` must be one of the decision's options, and
+`--expect-question <prefix>` (the start of the question as `decision list` prints it) refuses the
+answer if the id turned out to be a different question. A wrong answer is replaced, never
+overwritten silently, with
+`tulpar decision amend <sefer> <id> --text-file <path> --reason-file <path>`; the old answer stays
+in the event log. Amending follows the rule of answering: an owner decision needs `--by owner`, or
+`--by orchestrator --delegation-file <path>` holding the owner's words, and the row then reads
+"by <who>, amended". A pending decision shows "(raiser reported again since)" or "(a later report was
+ingested since)" when a report came in after it was raised, and "(pending N days)" after three
+days: re-read it before you act on it. You can log any other remark with
 `tulpar sefer note <sefer> --author owner --text-file <path>`, and read every note back with
-`tulpar sefer notes <sefer>`. If the sefer is `waiting_owner`, only the user's own
-`tulpar sefer resume <sefer>` clears it — answering a decision does not resume by itself, and
-closing still refuses while any owner decision is unanswered.
+`tulpar sefer notes <sefer>`. A sefer is `waiting_owner` only while at least one owner decision
+that blocks plan items is pending; answering, withdrawing or rerouting the last one returns it
+to the status it had before, by itself (event `sefer_resumed`, and the command says so) — there
+is nothing to resume by hand. Closing still refuses while any owner decision is unanswered or any held question is untriaged.
+A report with verdict `blocked` does not make the sefer wait for the user: it shows in the state
+block as a `blocked run` line naming the run and plan item. Read its report and fix the cause
+(a better brief, another role, a prerequisite), then dispatch a new run for that item (the line also clears when a newer approved plan no longer
+has the item, or when you acknowledge it with `tulpar run unblock <sefer> <run> --text-file
+<path>`, the reason stored verbatim); raise an
+owner decision only if the cause really is the user's to settle. Only a manual
+`tulpar sefer pause` needs the user's `tulpar sefer resume <sefer>`.
 
 You don't need a report to raise a decision yourself: write it as a JSON file with the same
 shape a report's own decisions carry (`question`, `audience`, `options` — at least two, each
@@ -351,14 +514,14 @@ exactly one option's label; `blocks` is an optional list of plan item ids), then
 "could a brief answer this instead?" — if yes, dispatch that brief rather than asking. If a
 pending decision turns out to be unnecessary, `tulpar decision withdraw <sefer> <id>
 --text-file <path>` records why and keeps the row (nothing is ever silently dropped). If one
-you sent to yourself turns out to need the user after all, or the reverse,
-`tulpar decision reroute <sefer> <id> --to owner|orchestrator` re-raises it under the right
-audience without losing the original. Withdrawing, rerouting or answering the last owner decision
-of a `waiting_owner` sefer does not clear that status; the tool says so, and only the user's own
-`tulpar sefer resume <sefer>` does.
+you sent to yourself turns out to need the user after all, use `tulpar decision escalate`
+(above); the reverse, `tulpar decision reroute <sefer> <id> --to orchestrator`, re-raises an owner
+question under your queue without losing the original. Withdrawing, rerouting or answering the last blocking owner
+decision of a `waiting_owner` sefer returns it to its earlier status on its own; the tool says so.
 
 If the user wants to pause rather than close, `tulpar sefer pause <sefer> --text-file <path>`
-records why; `tulpar sefer resume <sefer>` restores whatever it was doing before.
+records why; `tulpar sefer resume <sefer>` (the user's command) restores whatever it was doing
+before. A paused sefer is the only one that waits for it.
 
 ## Closing (`/tulpar:complete`)
 

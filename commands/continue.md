@@ -17,4 +17,9 @@ anyway?"; on yes (or for any other lease state) run `tulpar sefer take <id>` —
 succeeds, releases any other sefer this session held, and warns rather than blocking if someone
 else held it. Then run `tulpar sefer status <id>` (the exact state block a fresh session gets
 at startup) and `tulpar sefer render <id>` and print its folder's `summary.md` for the full
-picture. Read `${CLAUDE_PLUGIN_ROOT}/docs/orchestrator.md` and follow it.
+picture. A sefer is `waiting_owner` only while a blocking owner decision is pending (answering the
+last one returns it by itself), and a `blocked run` line in the state block is yours to act on, not
+the user's; plans are reviewed and approved by you, not asked of the user. Read
+`${CLAUDE_PLUGIN_ROOT}/docs/orchestrator.md` and follow it, starting with its post-ingest step:
+run `tulpar sefer triage <id>`, empty the orchestrator's queue of held questions and settle the
+claims an answer made moot, before any new dispatch.

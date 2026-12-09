@@ -8,7 +8,8 @@ The sefer is: $ARGUMENTS
 Never close or cancel without an explicit statement from the user in this conversation. Run
 `tulpar sefer close <id> --check` with the Bash tool (`"${CLAUDE_PLUGIN_ROOT}/bin/tulpar"` if
 `tulpar` isn't on `PATH`) — a dry run that writes nothing — and show the user exactly what it
-found. Ask them to confirm completion (or cancellation, with a reason) in this conversation;
+found, including any question still held for you (answer, withdraw or escalate it first) and each
+open claim with the command that closes it. Ask them to confirm completion (or cancellation, with a reason) in this conversation;
 record their exact words with `tulpar sefer note <id> --author owner --text-file <path>`, then
 run `tulpar sefer close <id>` (add `--cancel --reason-file <path>` for a cancellation). This
 moves the sefer's folder into an archive and is final.

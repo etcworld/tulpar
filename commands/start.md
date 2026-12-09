@@ -16,7 +16,8 @@ if it would create a loop); if it isn't the default `ticket` kind, add `--kind
 ticket|review|ops|research|sprint`. Every flag must come before the title, same as
 `--goal-file`. Tell the user the new sefer's id, title, and folder
 (`tulpar sefer paths <id>`). Ask whether to start on it now; if yes, run `tulpar sefer take
-<id>` (claims it for this session), agree a MISSION with them, and begin dispatching. Read
+<id>` (claims it for this session), agree a MISSION with them, and begin dispatching (the plan is tulpar's own: you review and approve
+it yourself, then tell the user the plan in a few plain lines, no question). Read
 `${CLAUDE_PLUGIN_ROOT}/docs/orchestrator.md` and follow it.
 
 If the user instead points at a GitHub issue (`owner/repo#number`) or a milestone/search to
