@@ -1,3 +1,5 @@
+export type Dashboard = { url: string } | { problem: string }
+
 export type Band = {
   sefer: string
   title: string
@@ -11,6 +13,7 @@ export type Band = {
   attention: boolean
   reasons: string[]
   hook_warning?: string | null
+  dashboard?: Dashboard
 }
 
 export type Pending = { upgrade_pending: true }

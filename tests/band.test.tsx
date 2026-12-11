@@ -330,3 +330,108 @@ test('a stale-hooks warning draws one highlighted segment, shorter when narrow, 
     await ui.unmount()
   }
 })
+
+// What the band shows for what `statusline --json` printed: the real refresh (session start)
+// runs with the command's output stubbed, then the stored value is drawn. Set up once per test.
+const rig = (on: any, $: any) => {
+  let out: unknown = null
+  let stored: unknown = null
+  let version = 1
+  on('session.id', () => ({ value: 'sid' }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/x' } }))
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: typeof out === 'string' ? out : JSON.stringify(out), stderr: '' },
+  }))
+  on('clock.every', () => ({ value: undefined }))
+  on('session.start', () => ({ cwd: '/x' }))
+  on('state.get', () => ({ value: { value: stored, version } }))
+  on('state.set', (_: unknown, e: { value: unknown }) => {
+    stored = e.value
+    version += 1
+    return { value: { version } }
+  })
+  return async (printed: unknown, width = 140): Promise<{ texts: string[]; stored: any }> => {
+    out = printed
+    stored = null
+    await $.session.start({ cwd: '/x' })
+    for (let i = 0; i < 50 && stored === null; i++) await new Promise(r => setTimeout(r, 10))
+    const ui = await $.ui.mount(at(width))
+    const texts = (await ui.findAll({ type: 'Text' })).map((t: { text: string }) => t.text)
+    await ui.unmount()
+    return { texts, stored }
+  }
+}
+
+test('a dashboard url is kept and shown in the row', async ($, on) => {
+  const drawn = rig(on, $)
+  const { texts, stored } = await drawn({ ...FACTS, dashboard: { url: 'http://127.0.0.1:27413' } })
+  expect(stored.dashboard).toEqual({ url: 'http://127.0.0.1:27413' })
+  expect(texts).toContain('http://127.0.0.1:27413')
+})
+
+test('a dashboard problem is kept and shown in the row', async ($, on) => {
+  const drawn = rig(on, $)
+  const problem = 'port 27413 is used by another program'
+  const { texts, stored } = await drawn({ ...FACTS, dashboard: { problem } }, 200)
+  expect(stored.dashboard).toEqual({ problem })
+  expect(texts).toContain(`dashboard: ${problem}`)
+})
+
+test('a dashboard problem that names a long store path is kept', async ($, on) => {
+  const drawn = rig(on, $)
+  const path = `/store/${'a-long-project-folder/'.repeat(12)}tulpar/dashboard/config.json`
+  const problem = `port 27413 is used by another program, so the dashboard is not running; to use another port, create ${path} containing {"port": 28000} (any port from 1024 to 65535), then start a new Claude session`
+  expect(problem.length).toBeGreaterThan(300)
+  expect(problem.length).toBeLessThanOrEqual(1500)
+  const { texts, stored } = await drawn({ ...FACTS, dashboard: { problem } }, 250)
+  expect(stored.dashboard).toEqual({ problem })
+  expect(texts.some(t => t.startsWith('dashboard: port 27413 is used'))).toBe(true)
+})
+
+test('a dashboard that is not the local address, or not a bounded problem, is dropped', async ($, on) => {
+  const drawn = rig(on, $)
+  const bad: unknown[] = [
+    { url: 'http://evil:1' },
+    { url: 'javascript:alert(1)' },
+    { url: 'http://127.0.0.1:27413/' },
+    { url: 'http://127.0.0.1:27413@evil.example' },
+    { url: 'https://127.0.0.1:27413' },
+    { url: 'http://127.0.0.1:99999' },
+    { url: 'http://127.0.0.1:123456' },
+    { url: 'http://127.0.0.1:' },
+    { url: 7 },
+    { problem: '' },
+    { problem: 'x'.repeat(1501) },
+    { problem: 'two\nlines' },
+    { problem: 5 },
+    { url: 'http://127.0.0.1:27413', problem: 'both' },
+    { other: 'x' },
+    {},
+    [],
+    'http://127.0.0.1:27413',
+    null,
+  ]
+  for (const dashboard of bad) {
+    const { texts, stored } = await drawn({ ...FACTS, dashboard })
+    expect([dashboard, stored !== null && 'dashboard' in stored]).toEqual([dashboard, false])
+    expect([dashboard, texts.some(t => /127\.0\.0\.1|evil|dashboard|javascript/.test(t))]).toEqual([dashboard, false])
+    expect([dashboard, texts.includes('S-3')]).toEqual([dashboard, true])
+  }
+})
+
+test('no dashboard field draws the row as before', async ($, on) => {
+  const drawn = rig(on, $)
+  const { texts, stored } = await drawn(FACTS)
+  expect('dashboard' in stored).toBe(false)
+  expect(texts.some(t => /127\.0\.0\.1|dashboard/.test(t))).toBe(false)
+})
+
+test('the dashboard hint leaves first on a narrow row; a long problem is cut', async ($, on) => {
+  const drawn = rig(on, $)
+  const narrow = await drawn({ ...FACTS, dashboard: { url: 'http://127.0.0.1:27413' } }, 60)
+  expect(narrow.texts.some(t => t.includes('127.0.0.1'))).toBe(false)
+  expect(narrow.texts).toContain('S-3')
+  const long = 'port 27413 is used by another program, so the dashboard is not running; set another port in the config'
+  const wide = await drawn({ ...FACTS, dashboard: { problem: long } }, 250)
+  expect(wide.texts.some(t => t.startsWith('dashboard: port 27413') && t.endsWith('…'))).toBe(true)
+})

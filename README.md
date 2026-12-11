@@ -163,6 +163,26 @@ waiting on you with no decision left to answer, it says so and names the command
 It refreshes by itself and disappears when the session holds no sefer. It appears automatically;
 there is nothing to configure.
 
+## The dashboard
+
+A read-only page that shows your sefers opens at http://127.0.0.1:27413. There is no command to
+run: it starts by itself with a Claude Code session, refreshes itself, and stops by itself when no
+session has used it for a while. It is local (it answers only on your own machine) and it never
+changes anything in the store.
+
+The band above the prompt shows the address while the dashboard is running. If another program
+already holds the port, tulpar says so in the session-start status and in the band, and never
+touches that program. If another program takes the port after the dashboard has started, the
+dashboard stops by itself and says the same.
+
+The port can be changed in the dashboard's `config.json` in the store (`~/tulpar/dashboard/config.json`,
+or under `$TULPAR_HOME`): `{"port": 27500}`. A running dashboard notices the change within a
+second and stops; the next Claude session you start brings it back on the new port.
+
+To turn auto-start off, set `{"autostart": false}` in the same file. With auto-start off the
+dashboard does not run at all, and there is no command that starts it. To get it back, remove
+the setting (or set it to `true`) and start a new Claude session.
+
 ## Learned checks
 
 After `/tulpar:complete`, you'll be offered a short list of lessons the curator role noticed

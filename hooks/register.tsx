@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Band, Pending } from '../types'
+import type { Band, Dashboard, Pending } from '../types'
 
 // The facts of this session's held sefer, as `bin/tulpar statusline --json` prints them
 // (nothing when the session holds none). Refreshed off the render path; the render reads it.
@@ -13,6 +13,32 @@ const RUN_TIMEOUT_MS = 5_000
 const isCount = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0
 
+const DASH_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}$/
+// The problem text names the store's config file, so its length follows the store path: 1500
+// leaves room for the longest path macOS allows (1024 characters) and still bounds the value.
+const DASH_PROBLEM_MAX = 1500
+
+// The dashboard field: only the local address (a port in range) or a bounded plain-text problem
+// is kept; anything else is dropped, and the band is drawn without it.
+const parseDashboard = (v: unknown): Dashboard | undefined => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined
+  const o = v as Record<string, unknown>
+  const keys = Object.keys(o)
+  if (keys.length !== 1) return undefined
+  if (keys[0] === 'url') {
+    const u = o.url
+    if (typeof u !== 'string' || !DASH_URL.test(u)) return undefined
+    return Number(u.slice(u.lastIndexOf(':') + 1)) <= 65535 ? { url: u } : undefined
+  }
+  if (keys[0] === 'problem') {
+    const t = o.problem
+    // eslint-disable-next-line no-control-regex
+    if (typeof t !== 'string' || t.trim() === '' || t.length > DASH_PROBLEM_MAX || /[\u0000-\u001f\u007f-\u009f]/.test(t)) return undefined
+    return { problem: t }
+  }
+  return undefined
+}
+
 // Anything off-shape reads as "no band": the row is only ever drawn from a value this accepts.
 const parse = (text: string): Band | Pending | null => {
   const v: unknown = JSON.parse(text)
@@ -22,6 +48,7 @@ const parse = (text: string): Band | Pending | null => {
   if (keys.length === 1 && keys[0] === 'upgrade_pending') return o.upgrade_pending === true ? { upgrade_pending: true } : null
   if (typeof o.sefer !== 'string' || typeof o.title !== 'string' || typeof o.status !== 'string') return null
   if (!isCount(o.owner) || !isCount(o.orch) || !isCount(o.running) || !isCount(o.claims)) return null
+  const dashboard = parseDashboard(o.dashboard)
   return {
     sefer: o.sefer,
     title: o.title,
@@ -35,6 +62,7 @@ const parse = (text: string): Band | Pending | null => {
     attention: o.attention === true,
     reasons: Array.isArray(o.reasons) ? o.reasons.filter((r): r is string => typeof r === 'string') : [],
     hook_warning: typeof o.hook_warning === 'string' && o.hook_warning !== '' ? o.hook_warning : null,
+    ...(dashboard !== undefined ? { dashboard } : {}),
   }
 }
 
@@ -113,6 +141,18 @@ const REASON_SHORT = 'stuck: sefer resume'
 const WARN = 'stale hooks: /reload-plugins'
 const WARN_SHORT = 'stale hooks'
 
+// The dashboard segment: its address, or "dashboard: " and the problem cut to a short text.
+const DASH_PROBLEM_CELLS = 60
+const DASH_SHORT = 'dashboard problem'
+
+const dashText = (d: Dashboard | undefined): string | null => {
+  if (d === undefined) return null
+  if ('url' in d) return d.url
+  const t = d.problem.replace(/\s+/g, ' ').trim()
+  const cut = cells(t) <= DASH_PROBLEM_CELLS ? t : truncate(t, DASH_PROBLEM_CELLS)
+  return cut === null ? DASH_SHORT : `dashboard: ${cut}`
+}
+
 type Plan = {
   title: string | null
   status: boolean
@@ -121,11 +161,12 @@ type Plan = {
   running: string | null
   reason: string | null
   warn: string | null
+  dash: string | null
 }
 
 // What of the row fits `width` cells (null: no width known, draw everything). Dropped in this
-// order: claims, orch, the reason's long wording, the stale-hooks wording, status, title (cut with an
-// ellipsis first), the running detail, the running count, the stale-hooks segment, the reason. The badge, the attention mark, the sefer id and the owner count stay.
+// order: the dashboard address, claims, orch, the dashboard problem's long wording, the reason's long wording, the stale-hooks wording, status, title (cut with an
+// ellipsis first), the running detail, the running count, the dashboard problem, the stale-hooks segment, the reason. The badge, the attention mark, the sefer id and the owner count stay.
 const fit = (b: Band, width: number | null): Plan => {
   const title = b.title.replace(/\s+/g, ' ').trim()
   const detail =
@@ -140,6 +181,7 @@ const fit = (b: Band, width: number | null): Plan => {
     running: b.running > 0 ? `${b.running} running${detail}` : null,
     reason: b.attention && (b.reasons ?? []).includes('waiting_owner_no_decision') ? REASON : null,
     warn: b.hook_warning ? WARN : null,
+    dash: dashText(b.dashboard),
   }
   if (width === null) return plan
 
@@ -154,14 +196,19 @@ const fit = (b: Band, width: number | null): Plan => {
     if (plan.running !== null) n += SEP + cells(plan.running)
     if (plan.claims) n += SEP + cells(`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`)
     if (plan.reason !== null) n += SEP + cells(plan.reason)
+    if (plan.dash !== null) n += SEP + cells(plan.dash)
     if (plan.warn !== null) n += SEP + 2 + cells(plan.warn) // padded by one space each side
     return n
   }
 
   if (total() <= limit) return plan
+  if (b.dashboard !== undefined && 'url' in b.dashboard) plan.dash = null // the address goes first
+  if (total() <= limit) return plan
   plan.claims = false
   if (total() <= limit) return plan
   plan.orch = false
+  if (total() <= limit) return plan
+  if (plan.dash !== null) plan.dash = DASH_SHORT
   if (total() <= limit) return plan
   if (plan.reason !== null) plan.reason = REASON_SHORT
   if (total() <= limit) return plan
@@ -183,6 +230,8 @@ const fit = (b: Band, width: number | null): Plan => {
   plan.running = b.running > 0 ? `${b.running} running` : null
   if (total() <= limit) return plan
   plan.running = null
+  if (total() <= limit) return plan
+  plan.dash = null
   if (total() <= limit) return plan
   plan.warn = null
   if (total() <= limit) return plan
@@ -320,6 +369,10 @@ export const register: Register = on => {
           {p.claims && b.claims > 0 ? sep : null}
           {p.claims && b.claims > 0 ? (
             <Text color="magenta">{`${b.claims} ${b.claims === 1 ? 'claim' : 'claims'}`}</Text>
+          ) : null}
+          {p.dash !== null ? sep : null}
+          {p.dash !== null ? (
+            <Text color={b.dashboard !== undefined && 'problem' in b.dashboard ? 'red' : 'cyan'}>{p.dash}</Text>
           ) : null}
           {p.reason !== null ? sep : null}
           {p.reason !== null ? <Text color="red">{p.reason}</Text> : null}
